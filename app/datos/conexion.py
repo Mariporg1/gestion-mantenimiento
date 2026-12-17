@@ -1,0 +1,70 @@
+"""Conexión con SQLite y funciones comunes a todas las tablas."""
+
+import os
+import sqlite3
+from pathlib import Path
+
+RUTA_ESQUEMA = Path(__file__).parents[2] / "sql" / "schema.sql"
+
+
+def abrir_conexion():
+    ruta = os.getenv("RUTA_BD", "mantenimiento.db")
+    # FastAPI puede abrir y usar la conexión desde hilos distintos dentro de una petición.
+    conexion = sqlite3.connect(ruta, check_same_thread=False)
+    # Permite leer las columnas por su nombre: fila["codigo"].
+    conexion.row_factory = sqlite3.Row
+    # SQLite no comprueba las claves foráneas si no se activa en cada conexión.
+    conexion.execute("PRAGMA foreign_keys = ON")
+    return conexion
+
+
+def obtener_conexion():
+    """Da una conexión a cada petición y la cierra al terminar."""
+    conexion = abrir_conexion()
+    try:
+        yield conexion
+    finally:
+        conexion.close()
+
+
+def crear_tablas():
+    conexion = abrir_conexion()
+    try:
+        conexion.executescript(RUTA_ESQUEMA.read_text(encoding="utf-8"))
+    finally:
+        conexion.close()
+
+
+# En las funciones siguientes los valores viajan siempre como parámetros (?).
+# Los nombres de tabla y columna los pone nuestro código, nunca el usuario.
+
+
+def buscar(conexion, tabla, filtros, orden="id"):
+    """Devuelve las filas que cumplen los filtros; ignora los que valen None."""
+    usados = {columna: valor for columna, valor in filtros.items() if valor is not None}
+    consulta = f"SELECT * FROM {tabla}"
+    if usados:
+        consulta += " WHERE " + " AND ".join(f"{columna} = ?" for columna in usados)
+    filas = conexion.execute(f"{consulta} ORDER BY {orden}", list(usados.values()))
+    return [dict(fila) for fila in filas]
+
+
+def buscar_uno(conexion, tabla, filtros):
+    filas = buscar(conexion, tabla, filtros)
+    return filas[0] if filas else None
+
+
+def insertar(conexion, tabla, datos):
+    columnas = ", ".join(datos)
+    huecos = ", ".join("?" for _ in datos)
+    cursor = conexion.execute(
+        f"INSERT INTO {tabla} ({columnas}) VALUES ({huecos})", list(datos.values())
+    )
+    return cursor.lastrowid
+
+
+def actualizar(conexion, tabla, id_fila, datos):
+    asignaciones = ", ".join(f"{columna} = ?" for columna in datos)
+    conexion.execute(
+        f"UPDATE {tabla} SET {asignaciones} WHERE id = ?", [*datos.values(), id_fila]
+    )
