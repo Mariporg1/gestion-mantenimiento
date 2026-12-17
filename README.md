@@ -3,7 +3,7 @@
 Aplicación web de mantenimiento correctivo: registra máquinas y personas, sigue cada avería desde
 que se abre hasta que se cierra y guarda la causa y la solución para poder consultarlas después.
 
-> En desarrollo. Funciona la API de máquinas. Faltan personas, averías, horas, buscador e interfaz web.
+> En desarrollo. Funciona la API de máquinas y personas. Faltan averías, horas, buscador e interfaz web.
 
 ## Arranque en local
 
@@ -42,7 +42,7 @@ Tests: `.venv\Scripts\python -m pytest`
 ## Decisiones y supuestos
 
 - **Fabricante y modelo** son dos campos, para poder filtrar por cada uno.
-- **Las máquinas no se borran**, pasan a «De baja» para conservar su historial.
+- **Las máquinas y las personas no se borran**, se marcan de baja para conservar su historial.
 - **«En avería» no se puede poner ni quitar a mano**, dependerá de las averías de la máquina.
 - **La fecha de puesta en marcha** no puede ser futura.
 - **Los repuestos** tienen su propia tabla, porque una avería puede usar varios.
@@ -51,4 +51,5 @@ Tests: `.venv\Scripts\python -m pytest`
 ## Uso de IA
 
 Este proyecto se hace con ayuda de Claude. Hasta ahora, Claude ha escrito la estructura, el esquema
-de la base de datos, la API de máquinas y sus tests, según un plan acordado conmigo.
+de la base de datos, las API de máquinas y personas y sus tests, según un plan acordado conmigo.
+Yo reviso, integro y pruebo cada parte.
