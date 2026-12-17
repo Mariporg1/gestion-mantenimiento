@@ -1,0 +1,40 @@
+"""Reglas de negocio de las personas."""
+
+from app.datos.conexion import actualizar, buscar, buscar_uno, insertar
+from app.errores import Conflicto, NoEncontrado
+
+TABLA = "personas"
+
+
+def listar_personas(conexion, rol=None, activo=None):
+    return buscar(conexion, TABLA, {"rol": rol, "activo": activo}, orden="apellidos, nombre")
+
+
+def obtener_persona(conexion, id_persona):
+    persona = buscar_uno(conexion, TABLA, {"id": id_persona})
+    if persona is None:
+        raise NoEncontrado("La persona no existe")
+    return persona
+
+
+def crear_persona(conexion, datos):
+    with conexion:
+        id_persona = insertar(conexion, TABLA, datos)
+    return obtener_persona(conexion, id_persona)
+
+
+def editar_persona(conexion, id_persona, datos):
+    obtener_persona(conexion, id_persona)
+    with conexion:
+        actualizar(conexion, TABLA, id_persona, datos)
+    return obtener_persona(conexion, id_persona)
+
+
+def dar_de_baja_persona(conexion, id_persona):
+    """Marca la persona como inactiva. No se borra para conservar sus averías y horas."""
+    persona = obtener_persona(conexion, id_persona)
+    if not persona["activo"]:
+        raise Conflicto("La persona ya está de baja")
+    with conexion:
+        actualizar(conexion, TABLA, id_persona, {"activo": 0})
+    return obtener_persona(conexion, id_persona)

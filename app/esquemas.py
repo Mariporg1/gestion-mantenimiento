@@ -3,7 +3,7 @@
 from datetime import date
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator
 
 TextoObligatorio = Annotated[str, StringConstraints(min_length=1)]
 CodigoMaquina = Annotated[str, StringConstraints(min_length=1, to_upper=True)]
@@ -39,3 +39,16 @@ class MaquinaEntrada(EsquemaBase):
         if fecha and fecha > date.today():
             raise ValueError("La fecha de puesta en marcha no puede ser futura")
         return fecha
+
+RolPersona = Literal["Técnico", "Operario", "Responsable"]
+Especialidad = Literal["Mecánica", "Eléctrica", "Electrónica", "Hidráulica", "Neumática"]
+
+
+class PersonaEntrada(EsquemaBase):
+    nombre: TextoObligatorio
+    apellidos: TextoObligatorio
+    rol: RolPersona
+    especialidad: Especialidad | None = None
+    email: EmailStr | None = None
+    telefono: str | None = None
+    coste_hora: float | None = Field(default=None, ge=0)
