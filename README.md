@@ -3,7 +3,7 @@
 Aplicación web de mantenimiento correctivo: registra máquinas y personas, sigue cada avería desde
 que se abre hasta que se cierra y guarda la causa y la solución para poder consultarlas después.
 
-> En desarrollo. Funciona la API de máquinas y personas. Faltan averías, horas, buscador e interfaz web.
+> En desarrollo. Funciona la API de máquinas, personas y averías. Faltan horas, buscador e interfaz web.
 
 ## Arranque en local
 
@@ -48,8 +48,33 @@ Tests: `.venv\Scripts\python -m pytest`
 - **Los repuestos** tienen su propia tabla, porque una avería puede usar varios.
 - **Los totales de horas y el tiempo de parada** no se guardan, se calcularán a partir de los datos.
 
+- **Una máquina sigue «En avería» hasta que se resuelve la última avería que la para.** Después vuelve
+  a «Operativa», también si antes estaba «Fuera de servicio».
+- **No se puede dar de baja** una máquina con averías sin resolver ni un técnico que las tenga asignadas.
+- **Los datos de detección no se editan** una vez abierta la avería, para conservar lo que se observó.
+- **El responsable puede devolver una avería resuelta** si no valida la solución. La causa y la solución
+  se conservan para corregirlas.
+
+## Ciclo de vida de una avería
+
+```mermaid
+stateDiagram-v2
+    [*] --> Abierta
+    Abierta --> Asignada: asignar técnico
+    Asignada --> Asignada: cambiar de técnico
+    Asignada --> EnCurso: iniciar
+    EnCurso --> Asignada: cambiar de técnico
+    EnCurso --> Resuelta: causa y solución
+    Resuelta --> EnCurso: devolver
+    Resuelta --> Cerrada: validar
+    EnCurso: En curso
+    Cerrada --> [*]
+```
+
+Estas transiciones están en `TRANSICIONES`, en `app/logica/averias.py`.
+
 ## Uso de IA
 
 Este proyecto se hace con ayuda de Claude. Hasta ahora, Claude ha escrito la estructura, el esquema
-de la base de datos, las API de máquinas y personas y sus tests, según un plan acordado conmigo.
+de la base de datos, las API de máquinas, personas y averías y sus tests, según un plan acordado conmigo.
 Yo reviso, integro y pruebo cada parte.
