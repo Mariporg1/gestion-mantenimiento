@@ -1,6 +1,6 @@
 """Datos que acepta la API. Pydantic rechaza con un 422 lo que no cumpla estas reglas."""
 
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator
@@ -40,6 +40,7 @@ class MaquinaEntrada(EsquemaBase):
             raise ValueError("La fecha de puesta en marcha no puede ser futura")
         return fecha
 
+
 RolPersona = Literal["Técnico", "Operario", "Responsable"]
 Especialidad = Literal["Mecánica", "Eléctrica", "Electrónica", "Hidráulica", "Neumática"]
 
@@ -52,3 +53,55 @@ class PersonaEntrada(EsquemaBase):
     email: EmailStr | None = None
     telefono: str | None = None
     coste_hora: float | None = Field(default=None, ge=0)
+
+
+TipoFallo = Literal[
+    "Mecánico", "Eléctrico", "Electrónico", "Hidráulico", "Neumático", "Software", "Otro"
+]
+Prioridad = Literal["Urgente", "Alta", "Media", "Baja"]
+EstadoAveria = Literal["Abierta", "Asignada", "En curso", "Resuelta", "Cerrada"]
+TipoSolucion = Literal["Reparación definitiva", "Provisional", "Sustitución", "Ajuste"]
+
+
+class AveriaEntrada(EsquemaBase):
+    maquina_id: int
+    reportada_por_id: int
+    fecha_deteccion: datetime
+    titulo: TextoObligatorio
+    sintoma: TextoObligatorio
+    tipo_fallo: TipoFallo
+    prioridad: Prioridad
+    maquina_parada: bool = False
+
+    @field_validator("fecha_deteccion")
+    @classmethod
+    def revisar_fecha(cls, fecha):
+        # Si la fecha trae zona horaria, se pasa a la hora local, que es la que se guarda.
+        if fecha.tzinfo:
+            fecha = fecha.astimezone().replace(tzinfo=None)
+        if fecha > datetime.now():
+            raise ValueError("La fecha de detección no puede ser futura")
+        return fecha.replace(microsecond=0)
+
+
+class AsignacionEntrada(EsquemaBase):
+    tecnico_id: int
+
+
+class RepuestoEntrada(EsquemaBase):
+    referencia: TextoObligatorio
+    cantidad: int = Field(gt=0)
+
+
+class ResolucionEntrada(EsquemaBase):
+    causa_raiz: TextoObligatorio
+    solucion: TextoObligatorio
+    tipo_solucion: TipoSolucion | None = None
+    recomendacion_preventiva: str | None = None
+    repuestos: list[RepuestoEntrada] = []
+
+
+class ValidacionEntrada(EsquemaBase):
+    """Responsable que cierra la avería o la devuelve al técnico."""
+
+    responsable_id: int

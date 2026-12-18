@@ -1,5 +1,6 @@
 """Reglas de negocio de las personas."""
 
+from app.datos.averias import contar_pendientes_de_tecnico
 from app.datos.conexion import actualizar, buscar, buscar_uno, insertar
 from app.errores import Conflicto, NoEncontrado
 
@@ -23,8 +24,16 @@ def crear_persona(conexion, datos):
     return obtener_persona(conexion, id_persona)
 
 
+def comprobar_sin_averias_pendientes(conexion, id_persona):
+    if contar_pendientes_de_tecnico(conexion, id_persona) > 0:
+        raise Conflicto("La persona tiene averías asignadas sin resolver")
+
+
 def editar_persona(conexion, id_persona, datos):
     obtener_persona(conexion, id_persona)
+    # Si deja de ser técnico, sus averías se quedarían sin nadie que pueda resolverlas.
+    if datos["rol"] != "Técnico":
+        comprobar_sin_averias_pendientes(conexion, id_persona)
     with conexion:
         actualizar(conexion, TABLA, id_persona, datos)
     return obtener_persona(conexion, id_persona)
@@ -35,6 +44,7 @@ def dar_de_baja_persona(conexion, id_persona):
     persona = obtener_persona(conexion, id_persona)
     if not persona["activo"]:
         raise Conflicto("La persona ya está de baja")
+    comprobar_sin_averias_pendientes(conexion, id_persona)
     with conexion:
         actualizar(conexion, TABLA, id_persona, {"activo": 0})
     return obtener_persona(conexion, id_persona)

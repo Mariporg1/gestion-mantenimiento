@@ -1,5 +1,6 @@
 """Reglas de negocio de las máquinas."""
 
+from app.datos.averias import contar_pendientes_de_maquina
 from app.datos.conexion import actualizar, buscar, buscar_uno, insertar
 from app.errores import Conflicto, NoEncontrado
 
@@ -50,8 +51,8 @@ def dar_de_baja_maquina(conexion, id_maquina):
     maquina = obtener_maquina(conexion, id_maquina)
     if maquina["estado"] == "De baja":
         raise Conflicto("La máquina ya está de baja")
-    if maquina["estado"] == "En avería":
-        raise Conflicto("No se puede dar de baja una máquina en avería")
+    if contar_pendientes_de_maquina(conexion, id_maquina) > 0:
+        raise Conflicto("La máquina tiene averías sin resolver")
     with conexion:
         actualizar(conexion, TABLA, id_maquina, {"estado": "De baja"})
     return obtener_maquina(conexion, id_maquina)

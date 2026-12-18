@@ -68,3 +68,7 @@ def actualizar(conexion, tabla, id_fila, datos):
     conexion.execute(
         f"UPDATE {tabla} SET {asignaciones} WHERE id = ?", [*datos.values(), id_fila]
     )
+
+
+def borrar(conexion, tabla, columna, valor):
+    conexion.execute(f"DELETE FROM {tabla} WHERE {columna} = ?", [valor])
