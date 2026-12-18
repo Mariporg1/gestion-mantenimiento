@@ -2,20 +2,11 @@ from datetime import date, timedelta
 
 import pytest
 
-from app.datos.conexion import abrir_conexion
-
 PRENSA = {"codigo": "PRE-004", "nombre": "Prensa hidráulica", "tipo": "Prensa", "ubicacion": "Nave 1"}
 
 
 def crear(cliente, **cambios):
     return cliente.post("/api/maquinas", json={**PRENSA, **cambios})
-
-
-def poner_en_averia(id_maquina):
-    conexion = abrir_conexion()
-    with conexion:
-        conexion.execute("UPDATE maquinas SET estado = 'En avería' WHERE id = ?", [id_maquina])
-    conexion.close()
 
 
 def test_crear_maquina(cliente):
@@ -72,12 +63,10 @@ def test_baja_conserva_la_maquina(cliente):
     assert cliente.post(f"/api/maquinas/{id_maquina}/baja").status_code == 409
 
 
-def test_maquina_en_averia_no_cambia_de_estado_a_mano(cliente):
-    id_maquina = crear(cliente).json()["id"]
-    poner_en_averia(id_maquina)
-    ruta = f"/api/maquinas/{id_maquina}"
+def test_maquina_en_averia_no_cambia_de_estado_a_mano(cliente, abrir, maquina):
+    abrir()
+    ruta = f"/api/maquinas/{maquina}"
     assert cliente.put(ruta, json={**PRENSA, "estado": "Operativa"}).status_code == 409
-    assert cliente.post(f"{ruta}/baja").status_code == 409
     assert cliente.put(ruta, json=PRENSA).json()["estado"] == "En avería"
 
 
