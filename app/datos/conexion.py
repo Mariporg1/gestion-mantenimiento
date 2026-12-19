@@ -2,9 +2,16 @@
 
 import os
 import sqlite3
+import unicodedata
 from pathlib import Path
 
 RUTA_ESQUEMA = Path(__file__).parents[2] / "sql" / "schema.sql"
+
+
+def normalizar(texto):
+    """Pasa a minúsculas y quita las tildes, para buscar "hidráulica" escribiendo "HIDRAULICA"."""
+    separado = unicodedata.normalize("NFD", (texto or "").lower())
+    return "".join(letra for letra in separado if not unicodedata.combining(letra))
 
 
 def abrir_conexion():
@@ -15,6 +22,8 @@ def abrir_conexion():
     conexion.row_factory = sqlite3.Row
     # SQLite no comprueba las claves foráneas si no se activa en cada conexión.
     conexion.execute("PRAGMA foreign_keys = ON")
+    # Permite usar normalizar() dentro de las consultas SQL.
+    conexion.create_function("normalizar", 1, normalizar, deterministic=True)
     return conexion
 
 

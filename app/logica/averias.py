@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from app.datos.averias import contar_paradas_de_maquina, siguiente_numero
+from app.datos.averias import buscar_historico, contar_paradas_de_maquina, siguiente_numero
 from app.datos.conexion import actualizar, borrar, buscar, buscar_uno, insertar
 from app.errores import Conflicto, NoEncontrado
 from app.logica.maquinas import obtener_maquina
@@ -38,6 +38,23 @@ def obtener_averia(conexion, id_averia):
         raise NoEncontrado("La avería no existe")
     averia["repuestos"] = buscar(conexion, "repuestos", {"averia_id": id_averia})
     return averia
+
+
+def buscar_en_historico(conexion, texto, filtros, solo_resueltas=True):
+    return buscar_historico(conexion, texto, filtros, solo_resueltas)
+
+
+def historial_de_maquina(conexion, id_maquina):
+    """Ficha de la máquina con todas sus averías y sus totales."""
+    maquina = obtener_maquina(conexion, id_maquina)
+    averias = listar_averias(conexion, maquina_id=id_maquina)
+    paradas = [averia["tiempo_parada_horas"] or 0 for averia in averias]
+    return {
+        **maquina,
+        "averias": averias,
+        "horas_totales": sum(averia["horas_totales"] for averia in averias),
+        "tiempo_parada_total": round(sum(paradas), 2),
+    }
 
 
 def obtener_persona_activa(conexion, id_persona, rol=None):

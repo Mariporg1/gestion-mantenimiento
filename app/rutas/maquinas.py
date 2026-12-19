@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 
 from app.datos.conexion import obtener_conexion
 from app.esquemas import EstadoMaquina, MaquinaEntrada, TipoMaquina
-from app.logica import maquinas
+from app.logica import averias, maquinas
 
 router = APIRouter(prefix="/api/maquinas", tags=["Máquinas"])
 
@@ -22,6 +22,11 @@ def listar(
 @router.get("/{id_maquina}")
 def ver(id_maquina: int, conexion=Depends(obtener_conexion)):
     return maquinas.obtener_maquina(conexion, id_maquina)
+
+
+@router.get("/{id_maquina}/historial")
+def historial(id_maquina: int, conexion=Depends(obtener_conexion)):
+    return averias.historial_de_maquina(conexion, id_maquina)
 
 
 @router.post("", status_code=201)

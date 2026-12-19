@@ -9,6 +9,8 @@ from app.esquemas import (
     EstadoAveria,
     Prioridad,
     ResolucionEntrada,
+    TipoFallo,
+    TipoMaquina,
     ValidacionEntrada,
 )
 from app.logica import averias
@@ -27,6 +29,20 @@ def listar(
     return averias.listar_averias(
         conexion, maquina_id=maquina_id, tecnico_id=tecnico_id, estado=estado, prioridad=prioridad
     )
+
+
+# Va antes de "/{id_averia}": si no, FastAPI intentaría leer "buscar" como un número.
+@router.get("/buscar")
+def buscar(
+    texto: str = "",
+    maquina_id: int | None = None,
+    tipo_maquina: TipoMaquina | None = None,
+    tipo_fallo: TipoFallo | None = None,
+    solo_resueltas: bool = True,
+    conexion=Depends(obtener_conexion),
+):
+    filtros = {"maquina_id": maquina_id, "maquina_tipo": tipo_maquina, "tipo_fallo": tipo_fallo}
+    return averias.buscar_en_historico(conexion, texto, filtros, solo_resueltas)
 
 
 @router.get("/{id_averia}")

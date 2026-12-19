@@ -1,5 +1,7 @@
 """Consultas propias de las averías, que no encajan en las funciones comunes."""
 
+from app.datos.conexion import normalizar
+
 # Una avería está pendiente hasta que se resuelve.
 PENDIENTE = "estado IN ('Abierta', 'Asignada', 'En curso')"
 
@@ -29,3 +31,35 @@ def siguiente_numero(conexion, anio):
         [prefijo + "%"],
     ).fetchone()[0]
     return f"{prefijo}{(ultimo or 0) + 1:04d}"
+
+
+# Todo el texto en el que busca el buscador del histórico, unido en una sola cadena.
+TEXTO_AVERIA = """normalizar(
+    titulo || ' ' || sintoma || ' ' || COALESCE(causa_raiz, '') || ' ' || COALESCE(solucion, '')
+    || ' ' || COALESCE(recomendacion_preventiva, '') || ' ' || maquina_codigo || ' ' || maquina_nombre
+)"""
+
+
+def escapar_comodines(palabra):
+    """Que un % o un _ escrito por el usuario se busque tal cual y no como comodín de LIKE."""
+    return palabra.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def buscar_historico(conexion, texto, filtros, solo_resueltas):
+    """Averías que contienen todas las palabras del texto, en cualquier orden y campo."""
+    condiciones = []
+    valores = []
+    for palabra in normalizar(texto).split():
+        condiciones.append(f"{TEXTO_AVERIA} LIKE ? ESCAPE '\\'")
+        valores.append(f"%{escapar_comodines(palabra)}%")
+    for columna, valor in filtros.items():
+        if valor is not None:
+            condiciones.append(f"{columna} = ?")
+            valores.append(valor)
+    if solo_resueltas:
+        condiciones.append("estado IN ('Resuelta', 'Cerrada')")
+    consulta = "SELECT * FROM vista_averias"
+    if condiciones:
+        consulta += " WHERE " + " AND ".join(condiciones)
+    consulta += " ORDER BY fecha_deteccion DESC, id DESC"
+    return [dict(fila) for fila in conexion.execute(consulta, valores)]
