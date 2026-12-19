@@ -3,7 +3,7 @@
 Aplicación web de mantenimiento correctivo: registra máquinas y personas, sigue cada avería desde
 que se abre hasta que se cierra y guarda la causa y la solución para poder consultarlas después.
 
-> En desarrollo. Funciona la API de máquinas, personas y averías. Faltan horas, buscador e interfaz web.
+> En desarrollo. Funciona toda la API: máquinas, personas, averías, horas y buscador. Falta la interfaz web.
 
 ## Arranque en local
 
@@ -54,6 +54,13 @@ Tests: `.venv\Scripts\python -m pytest`
 - **Los datos de detección no se editan** una vez abierta la avería, para conservar lo que se observó.
 - **El responsable puede devolver una avería resuelta** si no valida la solución. La causa y la solución
   se conservan para corregirlas.
+- **Las horas solo se imputan en averías asignadas o en curso**, por cualquier técnico activo, no solo
+  el asignado, porque en una avería pueden trabajar varios. Una imputación se puede borrar para
+  corregir un error mientras la avería siga en esos estados.
+- **Cada imputación tiene como máximo 24 h** y su fecha no puede ser futura.
+- **El buscador del histórico** encuentra las averías que contienen todas las palabras escritas, en
+  cualquier campo de texto y sin distinguir mayúsculas ni tildes. Por defecto solo muestra averías
+  resueltas o cerradas, que son las que tienen causa y solución.
 
 ## Ciclo de vida de una avería
 
@@ -73,8 +80,20 @@ stateDiagram-v2
 
 Estas transiciones están en `TRANSICIONES`, en `app/logica/averias.py`.
 
+## Rutas principales de la API
+
+| Ruta | Para qué sirve |
+|---|---|
+| `/api/maquinas`, `/api/personas` | Alta, edición, baja y listado con filtros |
+| `/api/maquinas/{id}/historial` | Ficha de la máquina con todas sus averías y sus totales |
+| `/api/averias` | Abrir y listar averías |
+| `/api/averias/{id}/asignar`, `iniciar`, `resolver`, `cerrar`, `devolver` | Cambios de estado |
+| `/api/averias/{id}/imputaciones` | Imputar, listar y borrar horas |
+| `/api/averias/buscar` | Buscador del histórico |
+| `/api/horas/por-maquina`, `/api/horas/por-tecnico` | Totales de horas |
+
 ## Uso de IA
 
 Este proyecto se hace con ayuda de Claude. Hasta ahora, Claude ha escrito la estructura, el esquema
-de la base de datos, las API de máquinas, personas y averías y sus tests, según un plan acordado conmigo.
-Yo reviso, integro y pruebo cada parte.
+de la base de datos, toda la API (máquinas, personas, averías, horas y buscador) y sus tests, según
+un plan acordado conmigo. Yo reviso, integro y pruebo cada parte.
