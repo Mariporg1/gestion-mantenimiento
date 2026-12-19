@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 
 from app.datos.conexion import crear_tablas
 from app.errores import ErrorNegocio
-from app.rutas import averias, maquinas, personas
+from app.rutas import averias, imputaciones, maquinas, personas
 
 
 @asynccontextmanager
@@ -20,6 +20,7 @@ app = FastAPI(title="Gestión de mantenimiento", lifespan=al_arrancar)
 app.include_router(maquinas.router)
 app.include_router(personas.router)
 app.include_router(averias.router)
+app.include_router(imputaciones.router)
 
 
 @app.exception_handler(ErrorNegocio)

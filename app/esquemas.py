@@ -105,3 +105,25 @@ class ValidacionEntrada(EsquemaBase):
     """Responsable que cierra la avería o la devuelve al técnico."""
 
     responsable_id: int
+
+
+class ImputacionEntrada(EsquemaBase):
+    tecnico_id: int
+    fecha: date
+    horas: float = Field(gt=0, le=24)
+    descripcion: TextoObligatorio
+
+    @field_validator("horas")
+    @classmethod
+    def en_tramos_de_cuarto_de_hora(cls, horas):
+        # 1,25 h son 5 cuartos de hora: al multiplicar por 4 tiene que salir un número entero.
+        if horas * 4 != round(horas * 4):
+            raise ValueError("Las horas van en tramos de 0,25 h")
+        return horas
+
+    @field_validator("fecha")
+    @classmethod
+    def fecha_no_futura(cls, fecha):
+        if fecha > date.today():
+            raise ValueError("No se pueden imputar horas en una fecha futura")
+        return fecha

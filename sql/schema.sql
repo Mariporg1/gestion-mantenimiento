@@ -86,7 +86,7 @@ CREATE INDEX IF NOT EXISTS idx_averias_maquina ON averias (maquina_id);
 CREATE INDEX IF NOT EXISTS idx_imputaciones_averia ON imputaciones (averia_id);
 CREATE INDEX IF NOT EXISTS idx_imputaciones_tecnico ON imputaciones (tecnico_id);
 
--- Averías con los nombres de su máquina y sus personas y con el tiempo de parada calculado.
+-- Averías con los nombres de su máquina y sus personas, sus horas y el tiempo de parada calculados.
 -- Se vuelve a crear en cada arranque para que siempre esté actualizada.
 DROP VIEW IF EXISTS vista_averias;
 CREATE VIEW vista_averias AS
@@ -101,7 +101,9 @@ SELECT
     CASE
         WHEN maquina_parada = 1 AND fecha_resolucion IS NOT NULL
         THEN ROUND((julianday(fecha_resolucion) - julianday(fecha_deteccion)) * 24, 2)
-    END AS tiempo_parada_horas
+    END AS tiempo_parada_horas,
+    (SELECT COALESCE(SUM(horas), 0) FROM imputaciones
+     WHERE imputaciones.averia_id = averias.id) AS horas_totales
 FROM averias
 JOIN maquinas ON maquinas.id = averias.maquina_id
 JOIN personas AS reporta ON reporta.id = averias.reportada_por_id
