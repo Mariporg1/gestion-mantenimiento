@@ -6,6 +6,7 @@ from app.datos.conexion import obtener_conexion
 from app.esquemas import (
     AsignacionEntrada,
     AveriaEntrada,
+    CorreccionAveria,
     EstadoAveria,
     Prioridad,
     ResolucionEntrada,
@@ -55,6 +56,11 @@ def abrir(datos: AveriaEntrada, conexion=Depends(obtener_conexion)):
     return averias.abrir_averia(conexion, datos.model_dump(mode="json"))
 
 
+@router.put("/{id_averia}")
+def corregir(id_averia: int, datos: CorreccionAveria, conexion=Depends(obtener_conexion)):
+    return averias.corregir_averia(conexion, id_averia, datos.model_dump(mode="json"))
+
+
 @router.post("/{id_averia}/asignar")
 def asignar(id_averia: int, datos: AsignacionEntrada, conexion=Depends(obtener_conexion)):
     return averias.asignar_averia(conexion, id_averia, datos.tecnico_id)
@@ -68,6 +74,11 @@ def iniciar(id_averia: int, conexion=Depends(obtener_conexion)):
 @router.post("/{id_averia}/resolver")
 def resolver(id_averia: int, datos: ResolucionEntrada, conexion=Depends(obtener_conexion)):
     return averias.resolver_averia(conexion, id_averia, datos.model_dump(mode="json"))
+
+
+@router.post("/{id_averia}/deshacer")
+def deshacer(id_averia: int, conexion=Depends(obtener_conexion)):
+    return averias.deshacer_paso(conexion, id_averia)
 
 
 @router.post("/{id_averia}/cerrar")

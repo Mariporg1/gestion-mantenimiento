@@ -46,6 +46,15 @@ app.include_router(imputaciones.router)
 app.mount("/web", StaticFiles(directory=CARPETA_WEB), name="web")
 
 
+@app.middleware("http")
+async def revalidar_web(peticion, siguiente):
+    """Que el navegador pregunte siempre si la web ha cambiado, para no usar una versión vieja."""
+    respuesta = await siguiente(peticion)
+    if peticion.url.path == "/" or peticion.url.path.startswith("/web/"):
+        respuesta.headers["Cache-Control"] = "no-cache"
+    return respuesta
+
+
 @app.get("/", include_in_schema=False)
 def inicio():
     return FileResponse(CARPETA_WEB / "index.html")

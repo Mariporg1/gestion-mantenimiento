@@ -149,3 +149,64 @@ def test_filtros_del_listado(cliente, abrir, en_curso, maquina):
     urgentes = cliente.get("/api/averias", params={"prioridad": "Urgente"}).json()
     assert [averia["estado"] for averia in urgentes] == ["Abierta"]
     assert cliente.get("/api/averias", params={"estado": "Cerrada"}).json() == []
+
+
+CORRECCION = {
+    "titulo": "Fuga en el cilindro",
+    "sintoma": "Pierde aceite por la junta",
+    "tipo_fallo": "Hidráulico",
+    "prioridad": "Urgente",
+    "maquina_parada": False,
+}
+
+
+def test_corregir_datos_de_la_deteccion(cliente, abrir, maquina):
+    id_averia = abrir().json()["id"]
+    corregida = cliente.put(f"/api/averias/{id_averia}", json=CORRECCION).json()
+    assert corregida["titulo"] == "Fuga en el cilindro"
+    assert corregida["prioridad"] == "Urgente"
+    # Al quitar "máquina parada", la máquina deja de estar en avería.
+    assert estado_maquina(cliente, maquina) == "Operativa"
+
+
+def test_corregir_valida_los_datos(cliente, abrir):
+    id_averia = abrir().json()["id"]
+    assert cliente.put(f"/api/averias/{id_averia}", json={**CORRECCION, "titulo": " "}).status_code == 422
+    assert cliente.put("/api/averias/99", json=CORRECCION).status_code == 404
+
+
+def test_una_averia_cerrada_no_se_corrige(cliente, accion, en_curso, responsable):
+    accion(en_curso, "resolver", **SOLUCION)
+    accion(en_curso, "cerrar", responsable_id=responsable)
+    assert cliente.put(f"/api/averias/{en_curso}", json=CORRECCION).status_code == 409
+
+
+def test_deshacer_cada_paso(cliente, accion, en_curso, maquina, responsable):
+    accion(en_curso, "resolver", **SOLUCION)
+    assert estado_maquina(cliente, maquina) == "Operativa"
+
+    en_curso_otra_vez = accion(en_curso, "deshacer").json()
+    assert en_curso_otra_vez["estado"] == "En curso"
+    assert en_curso_otra_vez["fecha_resolucion"] is None
+    assert en_curso_otra_vez["causa_raiz"] == SOLUCION["causa_raiz"]
+    assert estado_maquina(cliente, maquina) == "En avería"
+
+    assert accion(en_curso, "deshacer").json()["estado"] == "Asignada"
+    abierta = accion(en_curso, "deshacer").json()
+    assert abierta["estado"] == "Abierta"
+    assert abierta["tecnico_id"] is None
+    assert accion(en_curso, "deshacer").status_code == 409
+
+
+def test_no_se_quita_el_tecnico_si_hay_horas(cliente, abrir, accion, tecnico):
+    id_averia = abrir().json()["id"]
+    accion(id_averia, "asignar", tecnico_id=tecnico)
+    horas = {"tecnico_id": tecnico, "fecha": "2026-01-10", "horas": 1, "descripcion": "Revisar"}
+    cliente.post(f"/api/averias/{id_averia}/imputaciones", json=horas)
+    assert accion(id_averia, "deshacer").status_code == 409
+
+
+def test_una_averia_cerrada_no_se_deshace(accion, en_curso, responsable):
+    accion(en_curso, "resolver", **SOLUCION)
+    accion(en_curso, "cerrar", responsable_id=responsable)
+    assert accion(en_curso, "deshacer").status_code == 409

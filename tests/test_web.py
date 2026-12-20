@@ -22,3 +22,8 @@ def test_mensaje_de_nuestros_validadores(cliente):
     datos = {"tecnico_id": 1, "fecha": "2026-01-10", "horas": 1.1, "descripcion": "x"}
     respuesta = cliente.post("/api/averias/1/imputaciones", json=datos)
     assert respuesta.json()["campos"]["horas"] == "Las horas van en tramos de 0,25 h"
+
+
+def test_la_web_no_se_queda_en_cache(cliente):
+    assert cliente.get("/web/app.js").headers["cache-control"] == "no-cache"
+    assert "cache-control" not in cliente.get("/api/maquinas").headers

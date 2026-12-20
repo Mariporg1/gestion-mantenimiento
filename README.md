@@ -53,9 +53,14 @@ Tests: `.venv\Scripts\python -m pytest`
 - **Una máquina sigue «En avería» hasta que se resuelve la última avería que la para.** Después vuelve
   a «Operativa», también si antes estaba «Fuera de servicio».
 - **No se puede dar de baja** una máquina con averías sin resolver ni un técnico que las tenga asignadas.
-- **Los datos de detección no se editan** una vez abierta la avería, para conservar lo que se observó.
+- **Los datos de detección se pueden corregir** (título, síntoma, tipo de fallo, prioridad y si la máquina
+  está parada) hasta que la avería se cierra. La máquina, quién la detectó y cuándo no cambian: si se
+  eligió mal la máquina, es otra avería. Una avería cerrada ya está validada y no se modifica.
 - **El responsable puede devolver una avería resuelta** si no valida la solución. La causa y la solución
   se conservan para corregirlas.
+- **Un paso marcado por error se puede deshacer** (`POST /api/averias/{id}/deshacer`): de Asignada a
+  Abierta (si nadie ha imputado horas todavía, porque se quita el técnico), de En curso a Asignada y de
+  Resuelta a En curso. Una avería cerrada no se deshace: ya la ha validado un responsable.
 - **Las horas solo se imputan en averías asignadas o en curso**, por cualquier técnico activo, no solo
   el asignado, porque en una avería pueden trabajar varios. Una imputación se puede borrar para
   corregir un error mientras la avería siga en esos estados.
@@ -72,9 +77,10 @@ stateDiagram-v2
     Abierta --> Asignada: asignar técnico
     Asignada --> Asignada: cambiar de técnico
     Asignada --> EnCurso: iniciar
-    EnCurso --> Asignada: cambiar de técnico
+    EnCurso --> Asignada: cambiar de técnico o deshacer
     EnCurso --> Resuelta: causa y solución
-    Resuelta --> EnCurso: devolver
+    Resuelta --> EnCurso: devolver o deshacer
+    Asignada --> Abierta: deshacer
     Resuelta --> Cerrada: validar
     EnCurso: En curso
     Cerrada --> [*]
@@ -104,8 +110,8 @@ sin frameworks ni compilación, porque así no hay nada más que instalar y cual
 |---|---|
 | `/api/maquinas`, `/api/personas` | Alta, edición, baja y listado con filtros |
 | `/api/maquinas/{id}/historial` | Ficha de la máquina con todas sus averías y sus totales |
-| `/api/averias` | Abrir y listar averías |
-| `/api/averias/{id}/asignar`, `iniciar`, `resolver`, `cerrar`, `devolver` | Cambios de estado |
+| `/api/averias` | Abrir y listar averías; `PUT /api/averias/{id}` corrige los datos de detección |
+| `/api/averias/{id}/asignar`, `iniciar`, `resolver`, `cerrar`, `devolver`, `deshacer` | Cambios de estado |
 | `/api/averias/{id}/imputaciones` | Imputar, listar y borrar horas |
 | `/api/averias/buscar` | Buscador del histórico |
 | `/api/horas/por-maquina`, `/api/horas/por-tecnico` | Totales de horas |

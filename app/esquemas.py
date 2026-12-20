@@ -84,6 +84,16 @@ class AveriaEntrada(EsquemaBase):
         return fecha.replace(microsecond=0)
 
 
+class CorreccionAveria(EsquemaBase):
+    """Datos de la detección que se pueden corregir si se apuntaron mal."""
+
+    titulo: TextoObligatorio
+    sintoma: TextoObligatorio
+    tipo_fallo: TipoFallo
+    prioridad: Prioridad
+    maquina_parada: bool
+
+
 class AsignacionEntrada(EsquemaBase):
     tecnico_id: int
 

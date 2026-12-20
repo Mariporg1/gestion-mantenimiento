@@ -12,13 +12,16 @@ TABLA = "averias"
 VISTA = "vista_averias"
 
 # A qué estados se puede pasar desde cada uno.
+# Al deshacer un paso, la avería vuelve a este estado. Una avería cerrada ya no se deshace.
+ESTADO_ANTERIOR = {"Asignada": "Abierta", "En curso": "Asignada", "Resuelta": "En curso"}
+
 TRANSICIONES = {
     "Abierta": ["Asignada"],
-    # De Asignada a Asignada: cambiar de técnico.
-    "Asignada": ["Asignada", "En curso"],
+    # De Asignada a Asignada: cambiar de técnico. De Asignada a Abierta: deshacer la asignación.
+    "Asignada": ["Abierta", "Asignada", "En curso"],
     # De En curso a Asignada: pasar el trabajo a otro técnico.
     "En curso": ["Asignada", "Resuelta"],
-    # De Resuelta a En curso: el responsable no da por buena la solución.
+    # De Resuelta a En curso: el responsable no da por buena la solución, o se deshace la resolución.
     "Resuelta": ["En curso", "Cerrada"],
     "Cerrada": [],
 }
@@ -100,9 +103,39 @@ def abrir_averia(conexion, datos):
     return obtener_averia(conexion, id_averia)
 
 
+def corregir_averia(conexion, id_averia, datos):
+    """Corrige lo que se apuntó mal al abrirla. Una avería cerrada ya está validada y no cambia."""
+    averia = obtener_averia(conexion, id_averia)
+    if averia["estado"] == "Cerrada":
+        raise Conflicto("Una avería cerrada no se puede corregir")
+    with conexion:
+        actualizar(conexion, TABLA, id_averia, datos)
+        # Si cambia "¿máquina parada?", el estado de la máquina tiene que seguirlo.
+        actualizar_estado_maquina(conexion, averia["maquina_id"])
+    return obtener_averia(conexion, id_averia)
+
+
 def comprobar_transicion(averia, estado_nuevo):
     if estado_nuevo not in TRANSICIONES[averia["estado"]]:
         raise Conflicto(f"Una avería {averia['estado']} no puede pasar a {estado_nuevo}")
+
+
+def deshacer_paso(conexion, id_averia):
+    """Devuelve la avería a su estado anterior cuando se pulsó un paso por error."""
+    averia = obtener_averia(conexion, id_averia)
+    anterior = ESTADO_ANTERIOR.get(averia["estado"])
+    if anterior is None:
+        raise Conflicto(f"Una avería {averia['estado']} no tiene un paso que deshacer")
+    cambios = {}
+    if anterior == "Abierta":
+        # Si alguien ya ha imputado horas, la avería no puede quedarse sin técnico.
+        if averia["horas_totales"] > 0:
+            raise Conflicto("Ya tiene horas imputadas: bórralas antes de quitar el técnico")
+        cambios["tecnico_id"] = None
+    if anterior == "En curso":
+        # La causa y la solución se conservan para corregirlas.
+        cambios["fecha_resolucion"] = None
+    return cambiar_estado(conexion, id_averia, anterior, cambios)
 
 
 def comprobar_estado_actual(conexion, id_averia, estado):

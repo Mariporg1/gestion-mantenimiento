@@ -301,6 +301,7 @@ const RUTAS = [
   { patron: ["averias"], pantalla: pantallaAverias, seccion: "averias" },
   { patron: ["averias", "nueva"], pantalla: pantallaNuevaAveria, seccion: "averias" },
   { patron: ["averias", ":id"], pantalla: pantallaFichaAveria, seccion: "averias" },
+  { patron: ["averias", ":id", "corregir"], pantalla: pantallaCorregirAveria, seccion: "averias" },
   { patron: ["maquinas"], pantalla: pantallaMaquinas, seccion: "maquinas" },
   { patron: ["maquinas", "nueva"], pantalla: pantallaFormularioMaquina, seccion: "maquinas" },
   { patron: ["maquinas", ":id"], pantalla: pantallaFichaMaquina, seccion: "maquinas" },
@@ -515,6 +516,9 @@ async function pantallaFichaAveria({ id }) {
     ${cabecera(averia.titulo, {
       sub: html`<span class="mono">${averia.numero}</span> &nbsp; ${marcaEstado(averia.estado)} &nbsp; ${marcaEstado(averia.prioridad, "p")}`,
       volver: { ruta: "#/averias", texto: "Volver a las averías" },
+      acciones: averia.estado !== "Cerrada"
+        ? html`${botonDeshacer(averia)}<a class="boton boton--secundario" href="#/averias/${averia.id}/corregir">Corregir datos</a>`
+        : "",
     })}
     ${recorrido(averia.estado)}
     <div class="ficha">
@@ -537,6 +541,40 @@ async function pantallaFichaAveria({ id }) {
     </div>`);
 
   activarFichaAveria(averia);
+}
+
+async function pantallaCorregirAveria({ id }) {
+  const averia = await api(`/averias/${id}`);
+  const ficha = `#/averias/${id}`;
+  if (averia.estado === "Cerrada") {
+    pintar(html`${cabecera("Esta avería ya está cerrada", { volver: { ruta: ficha, texto: "Volver a la avería" } })}
+      ${vacio("Un responsable la validó, así que sus datos ya no cambian.", ficha, "Volver a la avería")}`);
+    return;
+  }
+
+  pintar(html`
+    ${cabecera(`Corregir ${averia.numero}`, {
+      sub: "Arregla lo que se apuntó mal al abrirla. La máquina, quién la detectó y cuándo no cambian.",
+      volver: { ruta: ficha, texto: "Volver a la avería" },
+    })}
+    <form class="formulario" id="formulario" novalidate>
+      ${campo({ nombre: "titulo", etiqueta: "Resumen del problema", obligatorio: true, valor: averia.titulo, ancho: "ancho" })}
+      ${campo({ nombre: "sintoma", etiqueta: "Qué le ocurre", tipo: "textarea", obligatorio: true, valor: averia.sintoma, ancho: "ancho" })}
+      ${campo({ nombre: "tipo_fallo", etiqueta: "Tipo de fallo", tipo: "select", obligatorio: true, opciones: TIPOS_FALLO, valor: averia.tipo_fallo })}
+      ${campo({ nombre: "prioridad", etiqueta: "Prioridad", tipo: "select", obligatorio: true, opciones: PRIORIDADES, valor: averia.prioridad })}
+      <div class="campo campo--ancho">${casilla("maquina_parada", "La máquina está parada", averia.maquina_parada)}
+        <p class="campo__ayuda">Si lo cambias, el estado de la máquina se actualiza solo.</p></div>
+      <div class="formulario__pie">
+        <button class="boton boton--principal" type="submit">Guardar la corrección</button>
+        <a class="boton boton--secundario" href="${ficha}">Cancelar</a>
+      </div>
+    </form>`);
+
+  alEnviar(document.getElementById("formulario"), async (datos) => {
+    await api(`/averias/${id}`, { metodo: "PUT", datos });
+    avisar("Datos corregidos.");
+    irA(ficha);
+  });
 }
 
 function recorrido(estado) {
@@ -568,6 +606,16 @@ function opcionesPersonas(personas) {
 
 function selectorPersona(nombre, etiqueta, personas, valor) {
   return campo({ nombre, etiqueta, tipo: "select", obligatorio: true, opciones: opcionesPersonas(personas), textoVacio: "Elige una persona", valor, extra: "data-numero" });
+}
+
+// Estado al que vuelve la avería al deshacer el último paso (el servidor tiene la misma regla).
+const ESTADO_ANTERIOR = { Asignada: "Abierta", "En curso": "Asignada", Resuelta: "En curso" };
+
+// Botón para deshacer el último paso; va arriba, junto a «Corregir datos», para que siempre se vea.
+function botonDeshacer(averia) {
+  const anterior = ESTADO_ANTERIOR[averia.estado];
+  if (!anterior) return "";
+  return html`<button class="boton boton--secundario" type="button" data-accion="deshacer" data-anterior="${anterior}">Volver a «${anterior}»</button>`;
 }
 
 // El panel lateral solo ofrece las acciones que permite el estado actual.
@@ -645,6 +693,15 @@ function seccionHoras(averia, imputaciones, tecnicos, admiteHoras) {
   </section>`;
 }
 
+function mensajeDeshacer(anterior) {
+  const detalle = {
+    Abierta: "Se quitará el técnico asignado.",
+    Asignada: "La avería deja de estar en curso.",
+    "En curso": "La causa y la solución se conservan para corregirlas.",
+  };
+  return `¿Devolver la avería a «${anterior}»? ${detalle[anterior]}`;
+}
+
 function filaRepuesto() {
   const fila = document.createElement("div");
   fila.className = "repuesto";
@@ -709,8 +766,9 @@ function activarFichaAveria(averia) {
     });
   }
 
-  // La ficha se crea de nuevo en cada carga, así que su escucha no se acumula.
+  // La ficha y su cabecera se crean de nuevo en cada carga, así que sus escuchas no se acumulan.
   vista.querySelector(".ficha").addEventListener("click", alPulsarEnFicha);
+  vista.querySelector(".cabecera").addEventListener("click", alPulsarEnFicha);
 
   async function alPulsarEnFicha(evento) {
     const boton = evento.target.closest("button[data-accion]");
@@ -722,13 +780,17 @@ function activarFichaAveria(averia) {
       fila.querySelector("input").focus();
     } else if (accion === "quitar-repuesto") {
       boton.closest("[data-repuesto]").remove();
-    } else if (accion === "iniciar" || accion === "borrar-horas") {
+    } else if (accion === "iniciar" || accion === "borrar-horas" || accion === "deshacer") {
       if (accion === "borrar-horas" && !confirm("¿Borrar esta línea de horas?")) return;
+      if (accion === "deshacer" && !confirm(mensajeDeshacer(boton.dataset.anterior))) return;
       boton.disabled = true;
       try {
         if (accion === "iniciar") {
           await api(`${ruta}/iniciar`, { metodo: "POST" });
           recargar("Avería en curso.");
+        } else if (accion === "deshacer") {
+          await api(`${ruta}/deshacer`, { metodo: "POST" });
+          recargar(`La avería ha vuelto a «${boton.dataset.anterior}».`);
         } else {
           await api(`${ruta}/imputaciones/${boton.dataset.id}`, { metodo: "DELETE" });
           recargar("Línea de horas borrada.");
