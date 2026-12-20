@@ -3,7 +3,7 @@
 Aplicación web de mantenimiento correctivo: registra máquinas y personas, sigue cada avería desde
 que se abre hasta que se cierra y guarda la causa y la solución para poder consultarlas después.
 
-> En desarrollo. Funciona toda la API: máquinas, personas, averías, horas y buscador. Falta la interfaz web.
+> En desarrollo. Funcionan la API y la interfaz web. Faltan los datos de ejemplo y Docker.
 
 ## Arranque en local
 
@@ -17,7 +17,8 @@ py -m venv .venv
 
 En Linux o macOS se usa `python3` y `.venv/bin/python`.
 
-La documentación de la API, desde la que se puede probar, está en http://localhost:8000/docs.
+La aplicación se abre en http://localhost:8000. La documentación de la API, desde la que también se
+puede probar, está en http://localhost:8000/docs.
 
 Tests: `.venv\Scripts\python -m pytest`
 
@@ -29,6 +30,7 @@ Tests: `.venv\Scripts\python -m pytest`
 | `app/logica` | Reglas de negocio |
 | `app/datos` | Conexión y consultas a la base de datos |
 | `app/esquemas.py` | Validación de los datos de entrada |
+| `app/web` | Interfaz web: HTML, CSS y JavaScript sin dependencias, servidos por FastAPI |
 | `sql/schema.sql` | Tablas de la base de datos |
 | `tests` | Tests automatizados |
 
@@ -80,6 +82,22 @@ stateDiagram-v2
 
 Estas transiciones están en `TRANSICIONES`, en `app/logica/averias.py`.
 
+## Interfaz web
+
+Una sola página (`app/web/index.html`) con una pantalla por sección: inicio con el estado de la planta,
+averías, ficha de avería, máquinas, personas, histórico y horas. Está hecha con HTML, CSS y JavaScript
+sin frameworks ni compilación, porque así no hay nada más que instalar y cualquiera puede leerla.
+
+- **Solo llama a la API.** Todas las reglas están en el servidor; la web únicamente pinta lo que recibe.
+  Se podría sustituir por una aplicación móvil sin tocar la lógica.
+- **La ficha de la avería ofrece solo las acciones que permite su estado**, con el recorrido de los cinco
+  estados siempre a la vista.
+- **Los errores se muestran junto a cada campo y en español.** `app/main.py` traduce los mensajes de
+  validación de Pydantic.
+- **Los filtros viven en la dirección** (`#/averias?estado=Abierta`), así una búsqueda se puede guardar o compartir.
+- **Cada pantalla tiene estado de carga, vacío y error**, y se puede usar con teclado.
+- **Los textos de la base de datos se escapan al pintarlos**, para que nadie pueda inyectar HTML.
+
 ## Rutas principales de la API
 
 | Ruta | Para qué sirve |
@@ -96,4 +114,5 @@ Estas transiciones están en `TRANSICIONES`, en `app/logica/averias.py`.
 
 Este proyecto se hace con ayuda de Claude. Hasta ahora, Claude ha escrito la estructura, el esquema
 de la base de datos, toda la API (máquinas, personas, averías, horas y buscador) y sus tests, según
-un plan acordado conmigo. Yo reviso, integro y pruebo cada parte.
+un plan acordado conmigo, y la interfaz web a partir de una referencia visual que elegí yo. Yo reviso,
+integro y pruebo cada parte.
