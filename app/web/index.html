@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mantenimiento, parte de averías</title>
+  <meta name="description" content="Registro de averías, horas de reparación y soluciones de la planta.">
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Libre+Baskerville:wght@700&family=Public+Sans:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/web/estilos.css">
+</head>
+<body>
+  <a class="saltar" href="#contenido">Ir al contenido</a>
+
+  <header class="barra">
+    <div class="barra__interior container">
+      <nav class="menu" aria-label="Secciones">
+        <details class="menu__movil">
+          <summary class="boton boton--secundario boton--compacto">Menú</summary>
+          <ul class="menu__lista" data-menu></ul>
+        </details>
+        <ul class="menu__lista menu__lista--ancha" data-menu>
+          <li><a href="#/averias">Averías</a></li>
+          <li><a href="#/maquinas">Máquinas</a></li>
+          <li><a href="#/personas">Personas</a></li>
+          <li><a href="#/historico">Histórico</a></li>
+          <li><a href="#/horas">Horas</a></li>
+        </ul>
+      </nav>
+      <a class="marca" href="#/">Mantenimiento</a>
+      <a class="boton boton--principal boton--compacto barra__accion" href="#/averias/nueva">Abrir avería</a>
+    </div>
+  </header>
+
+  <main id="contenido" tabindex="-1">
+    <section class="portada" id="portada" aria-labelledby="portada-titulo">
+      <div class="portada__lamina container">
+        <div class="portada__texto">
+          <h1 id="portada-titulo">Cada avería, resuelta una sola vez</h1>
+          <p class="portada__frase">Registra el fallo, sigue la reparación y guarda cómo se arregló.</p>
+          <div class="portada__acciones">
+            <a class="boton boton--principal" href="#/averias/nueva">Abrir una avería</a>
+            <a class="boton boton--secundario" href="#/historico">Buscar en el histórico</a>
+          </div>
+        </div>
+
+        <figure class="portada__dibujo">
+          <svg class="lamina" viewBox="0 0 720 420" role="img" aria-labelledby="lamina-titulo">
+            <title id="lamina-titulo">Brazo robótico de una célula de fabricación, dibujado como un plano</title>
+
+            <!-- Anillo graduado detrás del dibujo -->
+            <circle class="d-anillo" cx="360" cy="250" r="236"/>
+
+            <!-- Líneas de construcción: se dibujan una vez al cargar -->
+            <g class="d-trazo">
+              <line x1="40" y1="372" x2="690" y2="372"/>
+              <line x1="236" y1="40" x2="236" y2="400"/>
+              <line x1="300" y1="318" x2="470" y2="74"/>
+              <line x1="420" y1="150" x2="640" y2="262"/>
+              <line x1="560" y1="200" x2="560" y2="400"/>
+              <line x1="120" y1="300" x2="330" y2="300"/>
+              <circle cx="300" cy="294" r="62"/>
+              <circle cx="436" cy="152" r="44"/>
+            </g>
+
+            <!-- Suelo rayado -->
+            <line class="d-linea" x1="110" y1="372" x2="660" y2="372"/>
+            <g class="d-rayado">
+              <line x1="130" y1="372" x2="118" y2="386"/><line x1="160" y1="372" x2="148" y2="386"/>
+              <line x1="190" y1="372" x2="178" y2="386"/><line x1="220" y1="372" x2="208" y2="386"/>
+              <line x1="250" y1="372" x2="238" y2="386"/><line x1="280" y1="372" x2="268" y2="386"/>
+              <line x1="310" y1="372" x2="298" y2="386"/><line x1="340" y1="372" x2="328" y2="386"/>
+              <line x1="370" y1="372" x2="358" y2="386"/><line x1="400" y1="372" x2="388" y2="386"/>
+              <line x1="430" y1="372" x2="418" y2="386"/><line x1="460" y1="372" x2="448" y2="386"/>
+              <line x1="490" y1="372" x2="478" y2="386"/><line x1="520" y1="372" x2="508" y2="386"/>
+              <line x1="550" y1="372" x2="538" y2="386"/><line x1="580" y1="372" x2="568" y2="386"/>
+              <line x1="610" y1="372" x2="598" y2="386"/><line x1="640" y1="372" x2="628" y2="386"/>
+            </g>
+
+            <!-- Cinta transportadora con la pieza -->
+            <g>
+              <rect class="d-papel" x="470" y="318" width="190" height="20"/>
+              <rect class="d-azul" x="470" y="338" width="190" height="8"/>
+              <circle class="d-papel" cx="488" cy="328" r="6"/><circle class="d-papel" cx="530" cy="328" r="6"/>
+              <circle class="d-papel" cx="572" cy="328" r="6"/><circle class="d-papel" cx="614" cy="328" r="6"/>
+              <circle class="d-papel" cx="644" cy="328" r="6"/>
+              <line class="d-linea" x1="490" y1="346" x2="490" y2="372"/>
+              <line class="d-linea" x1="640" y1="346" x2="640" y2="372"/>
+              <rect class="d-pieza" x="536" y="288" width="48" height="30"/>
+              <line class="d-linea" x1="544" y1="296" x2="576" y2="296"/>
+              <line class="d-linea" x1="544" y1="303" x2="576" y2="303"/>
+            </g>
+
+            <!-- Peana y plato giratorio -->
+            <path class="d-papel" d="M228 372 L246 336 L354 336 L372 372 Z"/>
+            <rect class="d-azul" x="254" y="344" width="92" height="10"/>
+            <rect class="d-papel" x="262" y="312" width="76" height="24"/>
+            <rect class="d-naranja" x="262" y="326" width="76" height="5"/>
+
+            <!-- Brazo inferior: del hombro al codo -->
+            <g transform="rotate(-58 300 294)">
+              <rect class="d-papel" x="282" y="276" width="214" height="36" rx="18"/>
+              <rect class="d-azul" x="318" y="285" width="150" height="18" rx="9"/>
+              <line class="d-cable" x1="300" y1="318" x2="480" y2="318"/>
+            </g>
+
+            <!-- Hombro -->
+            <circle class="d-azul" cx="300" cy="294" r="30"/>
+            <circle class="d-papel" cx="300" cy="294" r="16"/>
+            <circle class="d-naranja" cx="300" cy="294" r="6"/>
+
+            <!-- Antebrazo: del codo a la muñeca -->
+            <g transform="rotate(28 400 128)">
+              <rect class="d-papel" x="386" y="112" width="180" height="32" rx="16"/>
+              <rect class="d-azul" x="414" y="120" width="120" height="16" rx="8"/>
+              <rect class="d-naranja" x="470" y="112" width="12" height="32"/>
+            </g>
+
+            <!-- Codo -->
+            <circle class="d-azul" cx="400" cy="128" r="26"/>
+            <circle class="d-papel" cx="400" cy="128" r="12"/>
+
+            <!-- Muñeca y pinza sobre la pieza -->
+            <circle class="d-naranja" cx="548" cy="207" r="14"/>
+            <circle class="d-papel" cx="548" cy="207" r="5"/>
+            <rect class="d-papel" x="536" y="220" width="24" height="26"/>
+            <rect class="d-azul" x="526" y="246" width="44" height="10"/>
+            <path class="d-papel" d="M528 256 L536 256 L536 286 L530 286 Z"/>
+            <path class="d-papel" d="M568 256 L576 256 L582 286 L576 286 Z"/>
+            <line class="d-cable" x1="548" y1="221" x2="548" y2="246"/>
+          </svg>
+        </figure>
+      </div>
+    </section>
+
+    <div class="vista container" id="vista" aria-live="polite">
+      <noscript><p class="aviso-fijo">Esta aplicación necesita JavaScript para cargar las averías.</p></noscript>
+    </div>
+  </main>
+
+  <div class="avisos" id="avisos" role="status" aria-live="polite"></div>
+
+  <script src="/web/app.js" defer></script>
+</body>
+</html>

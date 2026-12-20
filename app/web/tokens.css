@@ -1,0 +1,28 @@
+:root {
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
+  --text-xs: 0.8125rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.2rem; --text-xl: 1.44rem; --text-2xl: 1.728rem; --text-3xl: 2.074rem;
+  --text-display-s: 2.074rem; --text-display: clamp(2.6rem, 1.6rem + 3.2vw, 4.25rem); --text-section: 1.44rem; --text-title: 1.2rem; --text-lead: 1.0625rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
+  --container: 1280px; --gutter: 48px; --gap-columns: 32px; --section-gap-s: 64px; --section-gap: 96px; --section-gap-l: 128px;
+  --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
+
+  /* Papel de plano: crema cálido, como la referencia; tinta marrón casi negra. */
+  --color-paper: oklch(97.4% 0.011 82); --color-paper-2: oklch(95.3% 0.015 80); --color-paper-3: oklch(92.4% 0.019 78);
+  --color-ink: oklch(25% 0.032 52); --color-ink-2: oklch(36% 0.03 55); --color-muted: oklch(48% 0.026 62);
+  --color-rule: oklch(83% 0.022 72); --color-rule-2: oklch(89.5% 0.017 76);
+  /* La acción principal es el marrón del botón de la referencia. */
+  --color-accent: oklch(29% 0.05 50); --color-accent-ink: oklch(97.4% 0.011 82);
+  /* Las dos tintas del dibujo: el azul del plano marca la selección y el foco; el naranja, lo urgente y lo parado. */
+  --color-line: oklch(50% 0.13 253); --color-line-soft: oklch(50% 0.13 253 / 0.1);
+  --color-signal: oklch(57% 0.16 44); --color-signal-ink: oklch(47% 0.15 40); --color-signal-soft: oklch(57% 0.16 44 / 0.1);
+  --color-focus: oklch(50% 0.13 253);
+  --color-error: oklch(50% 0.18 28); --color-error-soft: oklch(50% 0.18 28 / 0.08);
+  --color-success: oklch(47% 0.1 150); --color-success-soft: oklch(47% 0.1 150 / 0.1);
+
+  --font-display: "Libre Baskerville", ui-serif, Georgia, serif;
+  --font-body: "Public Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-outlier: "IBM Plex Mono", ui-monospace, monospace;
+  --radius-card: 2px; --radius-pill: 2px; --rule-hair: 1px; --shadow-card: none;
+  --tracking-display: -0.018em;
+}
