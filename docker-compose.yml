@@ -1,0 +1,15 @@
+services:
+  aplicacion:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      # La primera vez que arranca, con la base de datos vacía, carga los datos de ejemplo.
+      DATOS_EJEMPLO: "1"
+    volumes:
+      # La base de datos vive en un volumen para no perderse al parar o reconstruir el contenedor.
+      - datos:/datos
+    restart: unless-stopped
+
+volumes:
+  datos:
