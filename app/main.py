@@ -1,5 +1,6 @@
 """Punto de entrada de la aplicación."""
 
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -9,6 +10,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.datos.conexion import crear_tablas
+from app.datos_ejemplo import cargar_si_esta_vacia
 from app.errores import ErrorNegocio
 from app.rutas import averias, imputaciones, maquinas, personas
 
@@ -35,6 +37,9 @@ MENSAJES = {
 @asynccontextmanager
 async def al_arrancar(app):
     crear_tablas()
+    # Con DATOS_EJEMPLO=1 (lo pone docker-compose.yml) la primera vez arranca con datos de prueba.
+    if os.getenv("DATOS_EJEMPLO") == "1":
+        cargar_si_esta_vacia()
     yield
 
 
