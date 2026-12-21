@@ -83,6 +83,7 @@ erDiagram
     AVERIAS ||--o{ REPUESTOS : "usa"
     AVERIAS ||--o{ IMPUTACIONES : "acumula"
     PERSONAS ||--o{ IMPUTACIONES : "imputa"
+    AVERIAS |o--o{ AVERIAS : "se repite en"
 
     MAQUINAS {
         int id PK
@@ -115,6 +116,7 @@ erDiagram
         int reportada_por_id FK
         int tecnico_id FK
         int validada_por_id FK
+        int averia_relacionada_id FK
         datetime fecha_deteccion
         text titulo
         text sintoma
@@ -147,12 +149,17 @@ erDiagram
 
 - **Una avería apunta tres veces a `personas`**: quién la detectó, el técnico y el responsable que la
   validó. Que el técnico sea de verdad un técnico activo lo comprueba la lógica, no la clave foránea.
+- **Una avería puede apuntar a una avería anterior** de la misma máquina (`averia_relacionada_id`), para
+  enlazar los fallos que se repiten.
 - **`imputaciones` es la relación muchos a muchos entre técnicos y averías**, con datos propios
-  (fecha, horas y descripción).
+  (fecha, horas y descripción). Un técnico puede tener horas en una avería que antes era suya aunque
+  ahora esté asignada a otro.
 - **La base de datos también protege las reglas** con `CHECK`: una avería no puede estar resuelta sin
   causa y solución, ni cerrada sin responsable, y las horas van en tramos de 0,25.
 - **No se guardan datos calculados.** El tiempo de parada y las horas totales los calcula la vista
   `vista_averias`, así nunca se desincronizan.
+- **Las bases de datos creadas con una versión anterior se ponen al día solas** al arrancar:
+  `anadir_columnas_nuevas`, en `app/datos/conexion.py`, añade las columnas que falten.
 
 ## Ciclo de vida de una avería
 
@@ -177,7 +184,8 @@ tocan: la API se puede llamar sin pasar por la web.
 
 ## Decisiones de diseño y supuestos
 
-El enunciado deja algunos puntos abiertos. Estas son las decisiones que he tomado.
+El enunciado deja algunos puntos abiertos. Pregunté a la empresa los más importantes, y las respuestas
+están marcadas como **(confirmado)**. El resto son decisiones mías.
 
 **Máquinas y personas**
 - **No se borran: se dan de baja**, para que su historial de averías y horas no se quede huérfano.
@@ -206,14 +214,18 @@ El enunciado deja algunos puntos abiertos. Estas son las decisiones que he tomad
 - **El responsable puede devolver una avería resuelta** si no valida la solución. La causa y la solución
   se conservan para corregirlas.
 - **Una avería cerrada no cambia nunca:** ya la ha validado un responsable.
-- **El tiempo de parada** se cuenta en horas de reloj, desde la detección hasta la resolución, y solo en
-  las averías que paran la máquina.
-- **Si una máquina vuelve a fallar igual,** se abre una avería nueva. La anterior se encuentra en el
-  histórico y en la ficha de la máquina.
+- **El tiempo de parada se cuenta en horas de reloj (confirmado),** desde la detección hasta la resolución,
+  y solo en las averías que paran la máquina.
+- **Si una máquina vuelve a fallar, se abre siempre una avería nueva (confirmado),** y al abrirla se puede
+  indicar, de forma opcional, la avería anterior con la que está relacionada. Tiene que ser de la misma
+  máquina y anterior a la nueva. La ficha muestra el enlace en los dos sentidos, y el enlace se puede
+  corregir mientras la avería no esté cerrada.
 
 **Horas**
-- **Solo se imputan en averías asignadas o en curso,** por cualquier técnico activo y no solo el
-  asignado, porque en una avería pueden trabajar varios.
+- **Cada avería asignada es una tarea de su técnico, y solo él imputa horas en ella (confirmado).**
+  Un técnico puede tener varias averías asignadas. Si la avería pasa a otro técnico, las horas ya
+  imputadas se conservan y desde ese momento imputa el nuevo.
+- **Solo se imputan horas en averías asignadas o en curso.**
 - **En tramos de 0,25 h, como máximo 24 h por imputación,** y con una fecha entre la detección y hoy.
 - **Una imputación se puede borrar** para corregir un error mientras la avería siga abierta a trabajo.
 
@@ -223,9 +235,9 @@ El enunciado deja algunos puntos abiertos. Estas son las decisiones que he tomad
   cerradas, que son las que tienen causa y solución.
 
 **Personas y permisos**
-- **No hay inicio de sesión.** Quién hace cada acción se indica en el formulario, y la lógica comprueba
-  su rol: solo un técnico activo puede ser asignado o imputar horas, y solo un responsable activo puede
-  cerrar o devolver una avería.
+- **No hay inicio de sesión (confirmado: no hace falta para la prueba).** Quién hace cada acción se indica
+  en el formulario, y la lógica comprueba su rol: solo un técnico activo puede ser asignado, solo el
+  técnico asignado imputa horas, y solo un responsable activo puede cerrar o devolver una avería.
 
 ## Interfaz web
 
@@ -259,10 +271,12 @@ La documentación completa, con todos los campos, está en `/docs`.
   quién hizo cada cambio, en lugar de indicarlo en el formulario.
 - **Sugerir averías parecidas al abrir una nueva,** de la misma máquina o del mismo tipo de máquina,
   con su solución.
-- **Enlazar una avería con la anterior** cuando un fallo se repite, para detectar averías crónicas.
+- **Avisar de las averías crónicas:** con los enlaces entre averías, señalar las máquinas cuyos fallos se
+  repiten.
 - **Indicadores** de MTTR, MTBF y averías abiertas por prioridad, y el **coste** de cada avería con el
   coste por hora de cada técnico y el precio de los repuestos.
-- **Tiempo de parada por turnos,** contando solo las horas en que la máquina debería producir.
+- **Tiempo de parada por turnos,** contando solo las horas en que la máquina debería producir, como
+  comentó la empresa que sería lo ideal más adelante.
 - **Un registro de cambios** de cada avería (quién cambió qué y cuándo).
 - **PostgreSQL y migraciones** si la aplicación la usaran varias plantas a la vez.
 - **Tests de la interfaz** que recorran las pantallas en un navegador, y paginación en los listados.
