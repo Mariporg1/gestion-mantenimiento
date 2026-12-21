@@ -488,13 +488,20 @@ async function pantallaNuevaAveria({ parametros }) {
       ${campo({ nombre: "fecha_deteccion", etiqueta: "Detectada el", tipo: "datetime-local", obligatorio: true, valor: ahoraLocal(), ancho: "tercio", extra: `max="${ahoraLocal()}"` })}
       <div class="campo campo--ancho">${casilla("maquina_parada", "La máquina está parada", false)}
         <p class="campo__ayuda">Si está parada, pasará a «En avería» hasta que se resuelva.</p></div>
+      ${campoRelacionada()}
       <div class="formulario__pie">
         <button class="boton boton--principal" type="submit">Abrir la avería</button>
         <a class="boton boton--secundario" href="#/averias">Cancelar</a>
       </div>
     </form>`);
 
-  alEnviar(document.getElementById("formulario"), async (datos) => {
+  // La lista de averías anteriores depende de la máquina elegida.
+  const formulario = document.getElementById("formulario");
+  const elegirMaquina = formulario.elements.maquina_id;
+  elegirMaquina.addEventListener("change", () => rellenarRelacionadas(formulario, elegirMaquina.value));
+  rellenarRelacionadas(formulario, elegirMaquina.value);
+
+  alEnviar(formulario, async (datos) => {
     const averia = await api("/averias", { metodo: "POST", datos });
     avisar(`Avería ${averia.numero} abierta.`);
     irA(`#/averias/${averia.id}`);
@@ -532,10 +539,12 @@ async function pantallaFichaAveria({ id }) {
           <div><dt>Técnico</dt><dd>${averia.tecnico || html`<span class="apagado">Sin asignar</span>`}</dd></div>
           <div><dt>Horas imputadas</dt><dd class="mono">${horas(averia.horas_totales)}</dd></div>
           ${averia.tiempo_parada_horas !== null ? html`<div><dt>Tiempo de parada</dt><dd class="mono">${horas(averia.tiempo_parada_horas)}</dd></div>` : ""}
+          ${averia.averia_relacionada_id ? html`<div><dt>Relacionada con</dt><dd>${enlaceAveria(averia.averia_relacionada_id, averia.averia_relacionada_numero)}</dd></div>` : ""}
+          ${averia.posteriores.length ? html`<div><dt>Se ha repetido en</dt><dd>${averia.posteriores.map((posterior, posicion) => html`${posicion ? ", " : ""}${enlaceAveria(posterior.id, posterior.numero)}`)}</dd></div>` : ""}
         </dl>
         <div class="texto-largo"><h3>Qué le ocurre</h3><p>${averia.sintoma}</p></div>
         ${averia.causa_raiz ? bloqueSolucion(averia) : ""}
-        ${seccionHoras(averia, imputaciones, tecnicos, admiteHoras)}
+        ${seccionHoras(averia, imputaciones, admiteHoras)}
       </div>
       <aside class="panel" aria-labelledby="panel-titulo">${panelAcciones(averia, tecnicos, responsables)}</aside>
     </div>`);
@@ -564,17 +573,60 @@ async function pantallaCorregirAveria({ id }) {
       ${campo({ nombre: "prioridad", etiqueta: "Prioridad", tipo: "select", obligatorio: true, opciones: PRIORIDADES, valor: averia.prioridad })}
       <div class="campo campo--ancho">${casilla("maquina_parada", "La máquina está parada", averia.maquina_parada)}
         <p class="campo__ayuda">Si lo cambias, el estado de la máquina se actualiza solo.</p></div>
+      ${campoRelacionada()}
       <div class="formulario__pie">
         <button class="boton boton--principal" type="submit">Guardar la corrección</button>
         <a class="boton boton--secundario" href="${ficha}">Cancelar</a>
       </div>
     </form>`);
 
-  alEnviar(document.getElementById("formulario"), async (datos) => {
+  const formulario = document.getElementById("formulario");
+  rellenarRelacionadas(formulario, averia.maquina_id, averia);
+
+  alEnviar(formulario, async (datos) => {
     await api(`/averias/${id}`, { metodo: "PUT", datos });
     avisar("Datos corregidos.");
     irA(ficha);
   });
+}
+
+function enlaceAveria(id, numero) {
+  return html`<a class="mono" href="#/averias/${id}">${numero}</a>`;
+}
+
+// Desplegable de la avería anterior relacionada; sus opciones se cargan según la máquina.
+function campoRelacionada() {
+  return campo({
+    nombre: "averia_relacionada_id",
+    etiqueta: "Avería anterior relacionada (opcional)",
+    tipo: "select",
+    opciones: [],
+    textoVacio: "Ninguna",
+    ancho: "ancho",
+    ayuda: "Si es un fallo que ya pasó antes en esta máquina, enlázalo con aquella avería.",
+    extra: "data-numero",
+  });
+}
+
+// Carga las averías anteriores de la máquina. Al corregir, solo las anteriores a la propia avería.
+async function rellenarRelacionadas(formulario, idMaquina, averiaPropia) {
+  const desplegable = formulario.elements.averia_relacionada_id;
+  const seleccionada = averiaPropia ? averiaPropia.averia_relacionada_id : null;
+  let anteriores = [];
+  if (idMaquina) {
+    try {
+      anteriores = await api(`/averias?maquina_id=${idMaquina}`);
+    } catch (error) {
+      avisar(error.message, "error");
+    }
+  }
+  if (averiaPropia) anteriores = anteriores.filter((averia) => averia.id < averiaPropia.id);
+  desplegable.innerHTML = convertir(opcionesSelect(
+    anteriores.map((averia) => [averia.id, `${averia.numero}, ${averia.titulo} (${averia.estado.toLowerCase()})`]),
+    seleccionada,
+    anteriores.length ? "Ninguna" : idMaquina ? "Esta máquina no tiene averías anteriores" : "Elige primero la máquina",
+  ));
+  desplegable.disabled = !anteriores.length;
 }
 
 function recorrido(estado) {
@@ -666,7 +718,7 @@ function panelAcciones(averia, tecnicos, responsables) {
   }
 }
 
-function seccionHoras(averia, imputaciones, tecnicos, admiteHoras) {
+function seccionHoras(averia, imputaciones, admiteHoras) {
   return html`<section class="seccion" aria-labelledby="horas-titulo">
     <h2 id="horas-titulo">Horas de trabajo</h2>
     ${imputaciones.length
@@ -680,9 +732,11 @@ function seccionHoras(averia, imputaciones, tecnicos, admiteHoras) {
           <tfoot><tr><td colspan="3">Total</td><td class="mono derecha">${horas(averia.horas_totales)}</td>${admiteHoras ? html`<td></td>` : ""}</tr></tfoot>
         </table></div>`
       : html`<p class="apagado">Todavía no hay horas imputadas.</p>`}
-    ${admiteHoras && tecnicos.length
+    ${admiteHoras
       ? html`<form class="formulario formulario--horas" data-accion="imputar" novalidate>
-          ${campo({ nombre: "tecnico_id", etiqueta: "Técnico", tipo: "select", obligatorio: true, opciones: opcionesPersonas(tecnicos), valor: averia.tecnico_id, ancho: "tercio", extra: "data-numero" })}
+          <input type="hidden" name="tecnico_id" value="${averia.tecnico_id}" data-numero>
+          <div class="campo campo--tercio"><span class="campo__etiqueta">Técnico</span><span class="dato-fijo">${averia.tecnico}</span>
+            <p class="campo__ayuda">Solo el técnico asignado imputa horas en su avería.</p></div>
           ${campo({ nombre: "fecha", etiqueta: "Fecha", tipo: "date", obligatorio: true, valor: hoy(), ancho: "tercio", extra: `min="${averia.fecha_deteccion.slice(0, 10)}" max="${hoy()}"` })}
           ${campo({ nombre: "horas", etiqueta: "Horas", tipo: "number", obligatorio: true, ayuda: "En tramos de 0,25 h.", ancho: "tercio", extra: 'data-numero step="0.25" min="0.25" max="24" inputmode="decimal"' })}
           ${campo({ nombre: "descripcion", etiqueta: "Trabajo hecho", obligatorio: true, ancho: "ancho" })}
