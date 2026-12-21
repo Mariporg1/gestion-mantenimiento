@@ -26,6 +26,14 @@ def test_los_datos_cumplen_las_reglas(cliente):
     assert maquinas["PRE-007"] == "Operativa"
 
 
+def test_incluyen_una_averia_repetida_enlazada(cliente):
+    cargar_si_esta_vacia()
+    enlazadas = [averia for averia in cliente.get("/api/averias").json() if averia["averia_relacionada_id"]]
+    assert [(averia["maquina_codigo"], averia["averia_relacionada_numero"][-4:]) for averia in enlazadas] == [
+        ("PRE-004", "0001")
+    ]
+
+
 def test_sirven_para_el_buscador(cliente):
     cargar_si_esta_vacia()
     encontradas = cliente.get("/api/averias/buscar", params={"texto": "RETEN"}).json()

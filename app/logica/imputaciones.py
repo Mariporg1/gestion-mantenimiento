@@ -25,6 +25,9 @@ def imputar_horas(conexion, id_averia, datos):
     averia = obtener_averia(conexion, id_averia)
     comprobar_admite_horas(averia)
     obtener_persona_activa(conexion, datos["tecnico_id"], rol="Técnico")
+    # Cada avería es una tarea del técnico asignado: solo él imputa horas en ella.
+    if datos["tecnico_id"] != averia["tecnico_id"]:
+        raise Conflicto(f"Solo {averia['tecnico']}, el técnico asignado, puede imputar horas en esta avería")
     # [:10] se queda con el día de la detección: ese mismo día ya se puede trabajar.
     if datos["fecha"] < averia["fecha_deteccion"][:10]:
         raise Conflicto("La fecha no puede ser anterior a la detección de la avería")

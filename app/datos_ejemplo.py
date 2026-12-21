@@ -57,6 +57,7 @@ PERSONAS = {
 
 # Cada avería indica hasta dónde llega en su ciclo de vida.
 # "dias" es cuántos días hace que se detectó; "horas" son (técnico, días tras la detección, horas, trabajo).
+# "relacionada" es la posición en esta lista de una avería anterior de la misma máquina.
 AVERIAS = [
     {"maquina": "PRE-004", "reporta": "olga", "dias": 41, "hora": "07:40",
      "titulo": "La prensa no sube", "sintoma": "El cilindro principal no sube y pierde aceite por la junta inferior.",
@@ -97,7 +98,7 @@ AVERIAS = [
      "horas_hasta_resolver": 55, "hasta": "Cerrada"},
     {"maquina": "PRE-004", "reporta": "olga", "dias": 12, "hora": "15:20",
      "titulo": "Fuga de aceite en la central hidráulica", "sintoma": "Charco de aceite bajo la central y la presión baja.",
-     "tipo_fallo": "Hidráulico", "prioridad": "Alta", "parada": True, "tecnico": "teo",
+     "tipo_fallo": "Hidráulico", "prioridad": "Alta", "parada": True, "tecnico": "teo", "relacionada": 0,
      "horas": [("teo", 0, 1.5, "Localizar la fuga y cambiar el latiguillo")],
      "resolucion": {"causa_raiz": "Latiguillo de presión agrietado por la vibración.",
                     "solucion": "Sustituir el latiguillo y fijarlo con abrazaderas antivibración.",
@@ -126,7 +127,7 @@ AVERIAS = [
     {"maquina": "INY-003", "reporta": "sergio", "dias": 2, "hora": "11:45",
      "titulo": "Temperatura del cilindro inestable", "sintoma": "La zona 3 oscila más de 15 grados y salen piezas con rechupes.",
      "tipo_fallo": "Electrónico", "prioridad": "Alta", "parada": True, "tecnico": "iker",
-     "horas": [("iker", 0, 2, "Medir resistencias y termopares"), ("lucia", 1, 1, "Revisar el regulador de la zona 3")],
+     "horas": [("iker", 0, 2, "Medir resistencias y termopares"), ("iker", 1, 1, "Revisar el regulador de la zona 3")],
      "hasta": "En curso"},
     {"maquina": "COM-001", "reporta": "sergio", "dias": 1, "hora": "07:30",
      "titulo": "Presión baja en la red de aire", "sintoma": "La red no pasa de 5,5 bar en las horas de más consumo.",
@@ -163,8 +164,9 @@ def momento_deteccion(averia, ahora):
     return datetime.combine(dia, time.fromisoformat(averia["hora"]))
 
 
-def cargar_averia(conexion, averia, ids_maquinas, ids_personas, ahora):
+def cargar_averia(conexion, averia, ids_maquinas, ids_personas, ids_averias, ahora):
     deteccion = momento_deteccion(averia, ahora)
+    relacionada = averia.get("relacionada")
     apertura = {
         "maquina_id": ids_maquinas[averia["maquina"]],
         "reportada_por_id": ids_personas[averia["reporta"]],
@@ -174,8 +176,10 @@ def cargar_averia(conexion, averia, ids_maquinas, ids_personas, ahora):
         "tipo_fallo": averia["tipo_fallo"],
         "prioridad": averia["prioridad"],
         "maquina_parada": averia["parada"],
+        "averia_relacionada_id": ids_averias[relacionada] if relacionada is not None else None,
     }
     id_averia = averias.abrir_averia(conexion, validar(esquemas.AveriaEntrada, apertura))["id"]
+    ids_averias.append(id_averia)
     if averia["hasta"] == "Abierta":
         return
 
@@ -221,8 +225,9 @@ def cargar_datos_ejemplo(conexion):
     for apodo, persona in PERSONAS.items():
         ids_personas[apodo] = personas.crear_persona(conexion, validar(esquemas.PersonaEntrada, persona))["id"]
 
+    ids_averias = []
     for averia in AVERIAS:
-        cargar_averia(conexion, averia, ids_maquinas, ids_personas, ahora)
+        cargar_averia(conexion, averia, ids_maquinas, ids_personas, ids_averias, ahora)
 
     # Un técnico que ya no está en la plantilla, para ver cómo se muestran las bajas.
     personas.dar_de_baja_persona(conexion, ids_personas["pablo"])

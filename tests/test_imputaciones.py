@@ -58,10 +58,20 @@ def test_solo_imputan_tecnicos_activos(cliente, asignada, imputar, operario, tec
     assert imputar(asignada, tecnico_id=otro.json()["id"]).status_code == 409
 
 
-def test_varios_tecnicos_en_la_misma_averia(cliente, asignada, imputar):
+def test_solo_imputa_el_tecnico_asignado(cliente, asignada, imputar):
     otro = cliente.post("/api/personas", json={"nombre": "Iker", "apellidos": "Sanz", "rol": "Técnico"})
+    respuesta = imputar(asignada, tecnico_id=otro.json()["id"])
+    assert respuesta.status_code == 409
+    assert "Teo Pérez" in respuesta.json()["detail"]
+
+
+def test_al_reasignar_imputa_el_nuevo_tecnico(cliente, accion, asignada, imputar, tecnico):
     imputar(asignada)
-    imputar(asignada, tecnico_id=otro.json()["id"], horas=1)
+    otro = cliente.post("/api/personas", json={"nombre": "Iker", "apellidos": "Sanz", "rol": "Técnico"}).json()["id"]
+    accion(asignada, "asignar", tecnico_id=otro)
+    # Las horas del primer técnico se conservan, pero ya no puede imputar más.
+    assert imputar(asignada, tecnico_id=tecnico).status_code == 409
+    assert imputar(asignada, tecnico_id=otro, horas=1).status_code == 201
     assert cliente.get(f"/api/averias/{asignada}").json()["horas_totales"] == 2.5
 
 
