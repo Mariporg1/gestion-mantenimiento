@@ -56,6 +56,8 @@ CREATE TABLE IF NOT EXISTS averias (
     fecha_resolucion          TEXT,
     validada_por_id           INTEGER REFERENCES personas (id),
     fecha_cierre              TEXT,
+    -- Avería anterior de la misma máquina con la que está relacionada (opcional).
+    averia_relacionada_id     INTEGER REFERENCES averias (id),
     -- Solo una avería abierta puede estar sin técnico.
     CHECK (estado = 'Abierta' OR tecnico_id IS NOT NULL),
     -- Sin causa y solución no hay avería resuelta, aunque falle la validación de la API.
@@ -83,6 +85,7 @@ CREATE TABLE IF NOT EXISTS imputaciones (
 );
 
 CREATE INDEX IF NOT EXISTS idx_averias_maquina ON averias (maquina_id);
+CREATE INDEX IF NOT EXISTS idx_averias_relacionada ON averias (averia_relacionada_id);
 CREATE INDEX IF NOT EXISTS idx_imputaciones_averia ON imputaciones (averia_id);
 CREATE INDEX IF NOT EXISTS idx_imputaciones_tecnico ON imputaciones (tecnico_id);
 
@@ -98,9 +101,10 @@ SELECT
     reporta.nombre || ' ' || reporta.apellidos AS reportada_por,
     tecnico.nombre || ' ' || tecnico.apellidos AS tecnico,
     valida.nombre  || ' ' || valida.apellidos  AS validada_por,
+    previa.numero AS averia_relacionada_numero,
     CASE
-        WHEN maquina_parada = 1 AND fecha_resolucion IS NOT NULL
-        THEN ROUND((julianday(fecha_resolucion) - julianday(fecha_deteccion)) * 24, 2)
+        WHEN averias.maquina_parada = 1 AND averias.fecha_resolucion IS NOT NULL
+        THEN ROUND((julianday(averias.fecha_resolucion) - julianday(averias.fecha_deteccion)) * 24, 2)
     END AS tiempo_parada_horas,
     (SELECT COALESCE(SUM(horas), 0) FROM imputaciones
      WHERE imputaciones.averia_id = averias.id) AS horas_totales
@@ -108,4 +112,5 @@ FROM averias
 JOIN maquinas ON maquinas.id = averias.maquina_id
 JOIN personas AS reporta ON reporta.id = averias.reportada_por_id
 LEFT JOIN personas AS tecnico ON tecnico.id = averias.tecnico_id
-LEFT JOIN personas AS valida ON valida.id = averias.validada_por_id;
+LEFT JOIN personas AS valida ON valida.id = averias.validada_por_id
+LEFT JOIN averias AS previa ON previa.id = averias.averia_relacionada_id;

@@ -72,6 +72,8 @@ class AveriaEntrada(EsquemaBase):
     tipo_fallo: TipoFallo
     prioridad: Prioridad
     maquina_parada: bool = False
+    # Avería anterior de la misma máquina, si se trata de un fallo que se repite.
+    averia_relacionada_id: int | None = None
 
     @field_validator("fecha_deteccion")
     @classmethod
@@ -92,6 +94,7 @@ class CorreccionAveria(EsquemaBase):
     tipo_fallo: TipoFallo
     prioridad: Prioridad
     maquina_parada: bool
+    averia_relacionada_id: int | None = None
 
 
 class AsignacionEntrada(EsquemaBase):

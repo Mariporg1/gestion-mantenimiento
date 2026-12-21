@@ -40,6 +40,8 @@ def obtener_averia(conexion, id_averia):
     if averia is None:
         raise NoEncontrado("La avería no existe")
     averia["repuestos"] = buscar(conexion, "repuestos", {"averia_id": id_averia})
+    # Las averías que se abrieron más tarde enlazadas a esta.
+    averia["posteriores"] = buscar(conexion, VISTA, {"averia_relacionada_id": id_averia}, orden="id")
     return averia
 
 
@@ -85,11 +87,26 @@ def actualizar_estado_maquina(conexion, id_maquina):
     actualizar(conexion, "maquinas", id_maquina, {"estado": estado})
 
 
+def comprobar_relacionada(conexion, id_relacionada, id_maquina, id_propio=None):
+    """La avería relacionada tiene que existir, ser de la misma máquina y ser anterior."""
+    if id_relacionada is None:
+        return
+    previa = buscar_uno(conexion, TABLA, {"id": id_relacionada})
+    if previa is None:
+        raise NoEncontrado("La avería relacionada no existe")
+    if previa["maquina_id"] != id_maquina:
+        raise Conflicto(f"La avería {previa['numero']} es de otra máquina")
+    # Los números de avería crecen con el tiempo: una avería anterior tiene un id menor.
+    if id_propio is not None and previa["id"] >= id_propio:
+        raise Conflicto("Solo se puede enlazar con una avería anterior")
+
+
 def abrir_averia(conexion, datos):
     maquina = obtener_maquina(conexion, datos["maquina_id"])
     obtener_persona_activa(conexion, datos["reportada_por_id"])
     if maquina["estado"] == "De baja":
         raise Conflicto("No se puede abrir una avería en una máquina de baja")
+    comprobar_relacionada(conexion, datos["averia_relacionada_id"], maquina["id"])
     puesta_en_marcha = maquina["fecha_puesta_en_marcha"]
     # Las fechas ISO se pueden comparar como texto. [:10] se queda solo con el día.
     if puesta_en_marcha and datos["fecha_deteccion"][:10] < puesta_en_marcha:
@@ -108,6 +125,7 @@ def corregir_averia(conexion, id_averia, datos):
     averia = obtener_averia(conexion, id_averia)
     if averia["estado"] == "Cerrada":
         raise Conflicto("Una avería cerrada no se puede corregir")
+    comprobar_relacionada(conexion, datos["averia_relacionada_id"], averia["maquina_id"], id_propio=id_averia)
     with conexion:
         actualizar(conexion, TABLA, id_averia, datos)
         # Si cambia "¿máquina parada?", el estado de la máquina tiene que seguirlo.

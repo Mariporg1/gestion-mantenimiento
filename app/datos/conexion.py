@@ -36,9 +36,21 @@ def obtener_conexion():
         conexion.close()
 
 
+def anadir_columnas_nuevas(conexion):
+    """Pone al día una base de datos creada con una versión anterior del esquema.
+
+    CREATE TABLE IF NOT EXISTS no toca una tabla que ya existe, así que las columnas añadidas
+    después se crean aquí. En una base de datos nueva no hace nada.
+    """
+    columnas = [fila["name"] for fila in conexion.execute("PRAGMA table_info(averias)")]
+    if columnas and "averia_relacionada_id" not in columnas:
+        conexion.execute("ALTER TABLE averias ADD COLUMN averia_relacionada_id INTEGER REFERENCES averias (id)")
+
+
 def crear_tablas():
     conexion = abrir_conexion()
     try:
+        anadir_columnas_nuevas(conexion)
         conexion.executescript(RUTA_ESQUEMA.read_text(encoding="utf-8"))
     finally:
         conexion.close()

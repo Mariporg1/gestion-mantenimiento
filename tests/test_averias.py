@@ -210,3 +210,32 @@ def test_una_averia_cerrada_no_se_deshace(accion, en_curso, responsable):
     accion(en_curso, "resolver", **SOLUCION)
     accion(en_curso, "cerrar", responsable_id=responsable)
     assert accion(en_curso, "deshacer").status_code == 409
+
+
+def test_enlazar_con_una_averia_anterior(cliente, abrir):
+    previa = abrir().json()
+    nueva = abrir(averia_relacionada_id=previa["id"]).json()
+    assert nueva["averia_relacionada_id"] == previa["id"]
+    assert nueva["averia_relacionada_numero"] == previa["numero"]
+    posteriores = cliente.get(f"/api/averias/{previa['id']}").json()["posteriores"]
+    assert [averia["numero"] for averia in posteriores] == [nueva["numero"]]
+
+
+def test_la_relacionada_es_de_la_misma_maquina(cliente, abrir):
+    otra_maquina = cliente.post("/api/maquinas", json={"codigo": "CNC-1", "nombre": "Torno", "tipo": "CNC"}).json()
+    de_otra = abrir(maquina_id=otra_maquina["id"]).json()
+    assert abrir(averia_relacionada_id=de_otra["id"]).status_code == 409
+    assert abrir(averia_relacionada_id=99).status_code == 404
+
+
+def test_corregir_el_enlace(cliente, abrir):
+    previa = abrir().json()
+    nueva = abrir().json()
+    ruta = f"/api/averias/{nueva['id']}"
+    assert cliente.put(ruta, json={**CORRECCION, "averia_relacionada_id": previa["id"]}).status_code == 200
+    # No se puede enlazar consigo misma ni con una posterior.
+    assert cliente.put(ruta, json={**CORRECCION, "averia_relacionada_id": nueva["id"]}).status_code == 409
+    posterior = f"/api/averias/{previa['id']}"
+    assert cliente.put(posterior, json={**CORRECCION, "averia_relacionada_id": nueva["id"]}).status_code == 409
+    # Quitar el enlace.
+    assert cliente.put(ruta, json=CORRECCION).json()["averia_relacionada_id"] is None
