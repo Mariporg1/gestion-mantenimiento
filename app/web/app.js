@@ -98,6 +98,12 @@ function horas(valor) {
   return `${formatoNumero.format(valor || 0)} h`;
 }
 
+const formatoEuros = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" });
+
+function euros(valor) {
+  return formatoEuros.format(valor || 0);
+}
+
 function claseDe(valor) {
   return valor
     .toLowerCase()
@@ -478,6 +484,7 @@ async function pantallaNuevaAveria({ parametros }) {
       sub: "Describe lo que le pasa a la máquina con tus palabras. El técnico lo leerá antes de ir.",
       volver: { ruta: "#/averias", texto: "Volver a las averías" },
     })}
+    <div class="ficha">
     <form class="formulario" id="formulario" novalidate>
       ${campo({ nombre: "maquina_id", etiqueta: "Máquina", tipo: "select", obligatorio: true, textoVacio: "Elige la máquina", valor: parametros.get("maquina_id"), opciones: disponibles.map((maquina) => [maquina.id, `${maquina.codigo}, ${maquina.nombre}${maquina.ubicacion ? ` (${maquina.ubicacion})` : ""}`]), extra: 'data-numero' })}
       ${campo({ nombre: "reportada_por_id", etiqueta: "Quién la detecta", tipo: "select", obligatorio: true, textoVacio: "Elige la persona", opciones: personas.map((persona) => [persona.id, `${nombrePersona(persona)} (${persona.rol})`]), extra: 'data-numero' })}
@@ -493,13 +500,19 @@ async function pantallaNuevaAveria({ parametros }) {
         <button class="boton boton--principal" type="submit">Abrir la avería</button>
         <a class="boton boton--secundario" href="#/averias">Cancelar</a>
       </div>
-    </form>`);
+    </form>
+    <aside class="panel sugerencias" aria-labelledby="sugerencias-titulo">
+      <h2 id="sugerencias-titulo">¿Ha pasado antes?</h2>
+      <div id="sugerencias" aria-live="polite"><p>Elige la máquina para ver averías parecidas ya resueltas y cómo se solucionaron.</p></div>
+    </aside>
+    </div>`);
 
   // La lista de averías anteriores depende de la máquina elegida.
   const formulario = document.getElementById("formulario");
   const elegirMaquina = formulario.elements.maquina_id;
   elegirMaquina.addEventListener("change", () => rellenarRelacionadas(formulario, elegirMaquina.value));
   rellenarRelacionadas(formulario, elegirMaquina.value);
+  activarSugerencias(formulario);
 
   alEnviar(formulario, async (datos) => {
     const averia = await api("/averias", { metodo: "POST", datos });
@@ -538,6 +551,7 @@ async function pantallaFichaAveria({ id }) {
           <div><dt>Máquina parada</dt><dd>${averia.maquina_parada ? "Sí" : "No"}</dd></div>
           <div><dt>Técnico</dt><dd>${averia.tecnico || html`<span class="apagado">Sin asignar</span>`}</dd></div>
           <div><dt>Horas imputadas</dt><dd class="mono">${horas(averia.horas_totales)}</dd></div>
+          ${datoCoste(averia)}
           ${averia.tiempo_parada_horas !== null ? html`<div><dt>Tiempo de parada</dt><dd class="mono">${horas(averia.tiempo_parada_horas)}</dd></div>` : ""}
           ${averia.averia_relacionada_id ? html`<div><dt>Relacionada con</dt><dd>${enlaceAveria(averia.averia_relacionada_id, averia.averia_relacionada_numero)}</dd></div>` : ""}
           ${averia.posteriores.length ? html`<div><dt>Se ha repetido en</dt><dd>${averia.posteriores.map((posterior, posicion) => html`${posicion ? ", " : ""}${enlaceAveria(posterior.id, posterior.numero)}`)}</dd></div>` : ""}
@@ -588,6 +602,80 @@ async function pantallaCorregirAveria({ id }) {
     avisar("Datos corregidos.");
     irA(ficha);
   });
+}
+
+// ---------- Sugerencia de soluciones ----------
+// Mientras se describe la avería, busca averías resueltas parecidas de la misma máquina o tipo.
+
+function activarSugerencias(formulario) {
+  const zona = document.getElementById("sugerencias");
+  let espera = null;
+  let ultimaPeticion = 0;
+
+  async function actualizar() {
+    const datos = leerFormulario(formulario);
+    if (!datos.maquina_id) return;
+    const parametros = new URLSearchParams({ maquina_id: datos.maquina_id });
+    parametros.set("texto", `${datos.titulo || ""} ${datos.sintoma || ""}`.trim());
+    if (datos.tipo_fallo) parametros.set("tipo_fallo", datos.tipo_fallo);
+    // Si llegan dos respuestas desordenadas, solo se pinta la de la última petición.
+    const estaPeticion = ++ultimaPeticion;
+    try {
+      const sugerencias = await api(`/averias/sugerencias?${parametros}`);
+      if (estaPeticion === ultimaPeticion) zona.innerHTML = convertir(pintarSugerencias(sugerencias));
+    } catch (error) {
+      if (estaPeticion === ultimaPeticion) zona.innerHTML = convertir(html`<p>${error.message}</p>`);
+    }
+  }
+
+  // Al escribir se espera a que la persona pare un momento, para no consultar en cada tecla.
+  formulario.addEventListener("input", (evento) => {
+    if (!["titulo", "sintoma"].includes(evento.target.name)) return;
+    clearTimeout(espera);
+    espera = setTimeout(actualizar, 400);
+  });
+  formulario.addEventListener("change", (evento) => {
+    if (["maquina_id", "tipo_fallo"].includes(evento.target.name)) actualizar();
+  });
+  zona.addEventListener("click", (evento) => {
+    const boton = evento.target.closest("[data-enlazar]");
+    if (!boton) return;
+    formulario.elements.averia_relacionada_id.value = boton.dataset.enlazar;
+    avisar(`Enlazada con ${boton.dataset.numero}.`);
+  });
+  actualizar();
+}
+
+function pintarSugerencias(sugerencias) {
+  if (!sugerencias.length) {
+    return html`<p>No hay averías resueltas en esta máquina ni en otras del mismo tipo.</p>`;
+  }
+  return html`<p>Las más parecidas primero. Revisa si alguna solución te sirve.</p>
+    <ol class="sugerencias__lista">${sugerencias.map((averia) => html`<li>
+      <p class="sugerencias__meta"><span class="mono">${averia.numero}</span>
+        ${averia.misma_maquina ? html`<span class="marca-estado e-en-curso">Esta máquina</span>` : html`<span>${averia.maquina_codigo}</span>`}</p>
+      <h3>${averia.titulo}</h3>
+      <dl>
+        <dt>Causa</dt><dd>${averia.causa_raiz}</dd>
+        <dt>Solución</dt><dd>${averia.solucion}</dd>
+      </dl>
+      ${averia.palabras_en_comun.length ? html`<p class="campo__ayuda">Coincide en: ${averia.palabras_en_comun.join(", ")}</p>` : ""}
+      ${averia.misma_maquina ? html`<button class="boton boton--texto" type="button" data-enlazar="${averia.id}" data-numero="${averia.numero}">Es el mismo fallo: enlazar</button>` : ""}
+    </li>`)}</ol>`;
+}
+
+// Coste total con su desglose, y aviso si falta algún coste/hora o precio de repuesto.
+function datoCoste(averia) {
+  const avisos = [];
+  if (averia.horas_sin_coste > 0) avisos.push(`${horas(averia.horas_sin_coste)} sin coste por hora`);
+  if (averia.repuestos_sin_precio > 0) {
+    avisos.push(`${averia.repuestos_sin_precio} ${averia.repuestos_sin_precio === 1 ? "repuesto" : "repuestos"} sin precio`);
+  }
+  return html`<div><dt>Coste</dt><dd>
+    <span class="mono">${euros(averia.coste_total)}</span>
+    <span class="campo__ayuda desglose">Mano de obra ${euros(averia.coste_mano_obra)}, repuestos ${euros(averia.coste_repuestos)}</span>
+    ${avisos.length ? html`<span class="campo__ayuda aviso-coste">Incompleto: ${avisos.join(" y ")}</span>` : ""}
+  </dd></div>`;
 }
 
 function enlaceAveria(id, numero) {
@@ -645,11 +733,17 @@ function bloqueSolucion(averia) {
     <div class="texto-largo"><h3>Causa raíz</h3><p>${averia.causa_raiz}</p></div>
     <div class="texto-largo"><h3>Solución aplicada</h3><p>${averia.solucion}</p></div>
     ${averia.tipo_solucion ? html`<div class="texto-largo"><h3>Tipo de solución</h3><p>${averia.tipo_solucion}</p></div>` : ""}
-    ${averia.repuestos.length ? html`<div class="texto-largo"><h3>Repuestos</h3><p>${averia.repuestos.map((repuesto) => `${repuesto.cantidad} × ${repuesto.referencia}`).join("\n")}</p></div>` : ""}
+    ${averia.repuestos.length ? html`<div class="texto-largo"><h3>Repuestos</h3><p>${averia.repuestos.map(lineaRepuesto).join("\n")}</p></div>` : ""}
     ${averia.recomendacion_preventiva ? html`<div class="texto-largo"><h3>Para que no se repita</h3><p>${averia.recomendacion_preventiva}</p></div>` : ""}
     ${averia.fecha_resolucion ? html`<div class="texto-largo"><h3>Resuelta el</h3><p class="mono">${fecha(averia.fecha_resolucion)}</p></div>` : ""}
     ${averia.validada_por ? html`<div class="texto-largo"><h3>Validada</h3><p>${averia.validada_por}, <span class="mono">${fecha(averia.fecha_cierre)}</span></p></div>` : ""}
   </section>`;
+}
+
+function lineaRepuesto(repuesto) {
+  const texto = `${repuesto.cantidad} × ${repuesto.referencia}`;
+  if (repuesto.precio_unitario === null) return `${texto}, sin precio`;
+  return `${texto} a ${euros(repuesto.precio_unitario)}: ${euros(repuesto.cantidad * repuesto.precio_unitario)}`;
 }
 
 function opcionesPersonas(personas) {
@@ -723,13 +817,14 @@ function seccionHoras(averia, imputaciones, admiteHoras) {
     <h2 id="horas-titulo">Horas de trabajo</h2>
     ${imputaciones.length
       ? html`<div class="tabla-marco"><table class="tabla">
-          <thead><tr><th scope="col">Fecha</th><th scope="col">Técnico</th><th scope="col">Trabajo hecho</th><th scope="col" class="derecha">Horas</th>${admiteHoras ? html`<th scope="col"><span class="visually-hidden">Acciones</span></th>` : ""}</tr></thead>
+          <thead><tr><th scope="col">Fecha</th><th scope="col">Técnico</th><th scope="col">Trabajo hecho</th><th scope="col" class="derecha">Coste</th><th scope="col" class="derecha">Horas</th>${admiteHoras ? html`<th scope="col"><span class="visually-hidden">Acciones</span></th>` : ""}</tr></thead>
           <tbody>${imputaciones.map((linea) => html`<tr>
             <td class="mono">${fecha(linea.fecha)}</td><td>${linea.tecnico}</td><td>${linea.descripcion}</td>
+            <td class="mono derecha">${linea.coste === null ? "Sin tarifa" : euros(linea.coste)}</td>
             <td class="mono derecha">${horas(linea.horas)}</td>
             ${admiteHoras ? html`<td class="derecha"><button class="boton boton--texto" type="button" data-accion="borrar-horas" data-id="${linea.id}">Borrar</button></td>` : ""}
           </tr>`)}</tbody>
-          <tfoot><tr><td colspan="3">Total</td><td class="mono derecha">${horas(averia.horas_totales)}</td>${admiteHoras ? html`<td></td>` : ""}</tr></tfoot>
+          <tfoot><tr><td colspan="3">Total</td><td class="mono derecha">${euros(averia.coste_mano_obra)}</td><td class="mono derecha">${horas(averia.horas_totales)}</td>${admiteHoras ? html`<td></td>` : ""}</tr></tfoot>
         </table></div>`
       : html`<p class="apagado">Todavía no hay horas imputadas.</p>`}
     ${admiteHoras
@@ -763,8 +858,14 @@ function filaRepuesto() {
   fila.innerHTML = convertir(html`
     <input class="entrada" name="referencia" aria-label="Referencia del repuesto" placeholder="Referencia">
     <input class="entrada" name="cantidad" type="number" min="1" value="1" aria-label="Cantidad">
+    <input class="entrada" name="precio_unitario" type="number" min="0" step="0.01" inputmode="decimal" aria-label="Precio por unidad en euros" placeholder="€/ud.">
     <button class="boton boton--texto" type="button" data-accion="quitar-repuesto">Quitar</button>`);
   return fila;
+}
+
+// Un precio vacío es "sin precio" (null), no 0 €.
+function precioLeido(texto) {
+  return texto.trim() === "" ? null : Number(texto);
 }
 
 function leerRepuestos(formulario) {
@@ -772,6 +873,7 @@ function leerRepuestos(formulario) {
     .map((fila) => ({
       referencia: fila.querySelector("[name=referencia]").value.trim(),
       cantidad: Number(fila.querySelector("[name=cantidad]").value),
+      precio_unitario: precioLeido(fila.querySelector("[name=precio_unitario]").value),
     }))
     .filter((repuesto) => repuesto.referencia);
 }
@@ -916,6 +1018,7 @@ async function pantallaFichaMaquina({ id }) {
       <div><dt>Averías registradas</dt><dd class="mono">${maquina.averias.length}</dd></div>
       <div><dt>Horas de reparación</dt><dd class="mono">${horas(maquina.horas_totales)}</dd></div>
       <div><dt>Tiempo parada</dt><dd class="mono">${horas(maquina.tiempo_parada_total)}</dd></div>
+      <div><dt>Coste de sus averías</dt><dd class="mono">${euros(maquina.coste_total)}</dd></div>
     </dl>
     <section class="seccion" aria-labelledby="historial-titulo">
       <h2 id="historial-titulo">Historial de averías</h2>
@@ -1114,7 +1217,7 @@ async function pantallaHoras() {
   const total = porTecnico.reduce((suma, fila) => suma + fila.horas, 0);
 
   pintar(html`
-    ${cabecera("Horas de reparación", { sub: html`Total imputado: <span class="mono">${horas(total)}</span>` })}
+    ${cabecera("Horas y costes de reparación", { sub: html`Total imputado: <span class="mono">${horas(total)}</span>. El coste por máquina incluye los repuestos; el de cada técnico, solo sus horas.` })}
     <section aria-labelledby="por-tecnico">
       <h2 id="por-tecnico" class="seccion">Por técnico</h2>
       ${tablaTotales(porTecnico, [["Técnico", (fila) => fila.tecnico]], "#/personas")}
@@ -1128,8 +1231,8 @@ async function pantallaHoras() {
 function tablaTotales(filas, columnas, enlaceVacio) {
   if (!filas.length) return vacio("Todavía no hay datos.", enlaceVacio, "Ir a darlos de alta");
   return html`<div class="tabla-marco"><table class="tabla">
-    <thead><tr>${columnas.map(([titulo]) => html`<th scope="col">${titulo}</th>`)}<th scope="col" class="derecha">Averías</th><th scope="col" class="derecha">Horas</th></tr></thead>
-    <tbody>${filas.map((fila) => html`<tr>${columnas.map(([, valor]) => html`<td>${valor(fila)}</td>`)}<td class="mono derecha">${fila.averias}</td><td class="mono derecha">${horas(fila.horas)}</td></tr>`)}</tbody>
+    <thead><tr>${columnas.map(([titulo]) => html`<th scope="col">${titulo}</th>`)}<th scope="col" class="derecha">Averías</th><th scope="col" class="derecha">Horas</th><th scope="col" class="derecha">Coste</th></tr></thead>
+    <tbody>${filas.map((fila) => html`<tr>${columnas.map(([, valor]) => html`<td>${valor(fila)}</td>`)}<td class="mono derecha">${fila.averias}</td><td class="mono derecha">${horas(fila.horas)}</td><td class="mono derecha">${euros(fila.coste)}</td></tr>`)}</tbody>
   </table></div>`;
 }
 
