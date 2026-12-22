@@ -136,6 +136,7 @@ erDiagram
         int averia_id FK
         text referencia
         int cantidad
+        real precio_unitario
     }
     IMPUTACIONES {
         int id PK
@@ -144,6 +145,7 @@ erDiagram
         date fecha
         real horas
         text descripcion
+        real coste_hora
     }
 ```
 
@@ -156,8 +158,9 @@ erDiagram
   ahora esté asignada a otro.
 - **La base de datos también protege las reglas** con `CHECK`: una avería no puede estar resuelta sin
   causa y solución, ni cerrada sin responsable, y las horas van en tramos de 0,25.
-- **No se guardan datos calculados.** El tiempo de parada y las horas totales los calcula la vista
-  `vista_averias`, así nunca se desincronizan.
+- **No se guardan datos calculados.** El tiempo de parada, las horas totales y el coste los calcula la
+  vista `vista_averias`, así nunca se desincronizan. La excepción es el coste por hora de cada
+  imputación, que se copia a propósito (ver «Coste de la avería»).
 - **Las bases de datos creadas con una versión anterior se ponen al día solas** al arrancar:
   `anadir_columnas_nuevas`, en `app/datos/conexion.py`, añade las columnas que falten.
 
@@ -234,6 +237,25 @@ están marcadas como **(confirmado)**. El resto son decisiones mías.
   texto y sin distinguir mayúsculas ni tildes. Por defecto solo muestra las averías resueltas o
   cerradas, que son las que tienen causa y solución.
 
+**Sugerencia de soluciones** (extra)
+- **Al abrir una avería** aparecen, al lado del formulario, hasta cinco averías ya resueltas de la misma
+  máquina o de otras del mismo tipo, con su causa y su solución.
+- **Se ordenan por parecido** mientras se escribe: cuentan las palabras que comparten con el título y el
+  síntoma (sin tildes, ni mayúsculas, ni palabras de menos de 4 letras), ser de la misma máquina y tener
+  el mismo tipo de fallo. A igualdad, va antes la más reciente. Está en `app/logica/sugerencias.py`.
+- **Desde una sugerencia de la misma máquina** se puede enlazar la avería nueva con un clic.
+
+**Coste de la avería** (extra)
+- **Coste = horas × coste por hora de cada técnico + cantidad × precio de cada repuesto.** Se ve en la
+  ficha de la avería con su desglose, en la ficha de la máquina y en la pantalla de horas.
+- **Cada imputación guarda el coste por hora del técnico ese día.** Si después cambia su tarifa, el coste
+  de las averías ya trabajadas no se altera. Las imputaciones anteriores a este cambio usan la tarifa
+  actual del técnico.
+- **El precio de los repuestos es opcional.** Si falta un precio o un técnico no tiene coste por hora, esa
+  parte no suma y la ficha avisa de que el coste está incompleto, en lugar de dar una cifra falsa.
+- **En la pantalla de horas,** el coste de cada máquina incluye mano de obra y repuestos; el de cada
+  técnico, solo sus horas.
+
 **Personas y permisos**
 - **No hay inicio de sesión (confirmado: no hace falta para la prueba).** Quién hace cada acción se indica
   en el formulario, y la lógica comprueba su rol: solo un técnico activo puede ser asignado, solo el
@@ -261,6 +283,7 @@ avería, máquinas, personas, histórico y horas.
 | `/api/averias/{id}/asignar`, `iniciar`, `resolver`, `cerrar`, `devolver`, `deshacer` | Cambios de estado |
 | `/api/averias/{id}/imputaciones` | Imputar, listar y borrar horas |
 | `/api/averias/buscar` | Buscador del histórico |
+| `/api/averias/sugerencias` | Averías resueltas parecidas, para quien abre una avería nueva |
 | `/api/horas/por-maquina`, `/api/horas/por-tecnico` | Totales de horas |
 
 La documentación completa, con todos los campos, está en `/docs`.
@@ -269,12 +292,11 @@ La documentación completa, con todos los campos, está en `/docs`.
 
 - **Inicio de sesión con roles,** para que cada persona solo vea y haga lo que le toca y quede registrado
   quién hizo cada cambio, en lugar de indicarlo en el formulario.
-- **Sugerir averías parecidas al abrir una nueva,** de la misma máquina o del mismo tipo de máquina,
-  con su solución.
 - **Avisar de las averías crónicas:** con los enlaces entre averías, señalar las máquinas cuyos fallos se
   repiten.
-- **Indicadores** de MTTR, MTBF y averías abiertas por prioridad, y el **coste** de cada avería con el
-  coste por hora de cada técnico y el precio de los repuestos.
+- **Indicadores** de MTTR, MTBF y averías abiertas por prioridad.
+- **Un catálogo de repuestos** con su precio, para no escribirlo a mano en cada avería.
+- **Sugerencias con búsqueda de texto completo** (FTS5 de SQLite) si el histórico crece mucho.
 - **Tiempo de parada por turnos,** contando solo las horas en que la máquina debería producir, como
   comentó la empresa que sería lo ideal más adelante.
 - **Un registro de cambios** de cada avería (quién cambió qué y cuándo).
