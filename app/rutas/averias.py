@@ -14,7 +14,7 @@ from app.esquemas import (
     TipoMaquina,
     ValidacionEntrada,
 )
-from app.logica import averias
+from app.logica import averias, sugerencias
 
 router = APIRouter(prefix="/api/averias", tags=["Averías"])
 
@@ -44,6 +44,18 @@ def buscar(
 ):
     filtros = {"maquina_id": maquina_id, "maquina_tipo": tipo_maquina, "tipo_fallo": tipo_fallo}
     return averias.buscar_en_historico(conexion, texto, filtros, solo_resueltas)
+
+
+# También va antes de "/{id_averia}".
+@router.get("/sugerencias")
+def sugerir(
+    maquina_id: int,
+    texto: str = "",
+    tipo_fallo: TipoFallo | None = None,
+    conexion=Depends(obtener_conexion),
+):
+    """Averías pasadas parecidas, con su solución, para quien está abriendo una avería nueva."""
+    return sugerencias.sugerir_soluciones(conexion, maquina_id, texto, tipo_fallo)
 
 
 @router.get("/{id_averia}")

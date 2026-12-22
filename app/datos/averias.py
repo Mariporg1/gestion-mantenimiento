@@ -63,3 +63,13 @@ def buscar_historico(conexion, texto, filtros, solo_resueltas):
         consulta += " WHERE " + " AND ".join(condiciones)
     consulta += " ORDER BY fecha_deteccion DESC, id DESC"
     return [dict(fila) for fila in conexion.execute(consulta, valores)]
+
+
+def resueltas_de_maquina_o_tipo(conexion, id_maquina, tipo_maquina):
+    """Averías resueltas o cerradas de esa máquina o de otras del mismo tipo, de la más reciente a la más antigua."""
+    consulta = """
+        SELECT * FROM vista_averias
+        WHERE estado IN ('Resuelta', 'Cerrada') AND (maquina_id = ? OR maquina_tipo = ?)
+        ORDER BY fecha_deteccion DESC, id DESC
+    """
+    return [dict(fila) for fila in conexion.execute(consulta, [id_maquina, tipo_maquina])]
