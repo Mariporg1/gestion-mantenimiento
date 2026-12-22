@@ -57,3 +57,10 @@ def test_docker_carga_el_ejemplo_al_arrancar(tmp_path, monkeypatch):
     monkeypatch.setenv("DATOS_EJEMPLO", "1")
     with TestClient(app) as cliente:
         assert len(cliente.get("/api/averias").json()) >= 10
+
+
+def test_incluyen_costes(cliente):
+    cargar_si_esta_vacia()
+    averias = cliente.get("/api/averias").json()
+    assert all(averia["horas_sin_coste"] == 0 and averia["repuestos_sin_precio"] == 0 for averia in averias)
+    assert sum(averia["coste_total"] for averia in averias) > 0

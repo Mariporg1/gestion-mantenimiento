@@ -101,4 +101,4 @@ def test_totales_por_maquina_y_por_tecnico(cliente, asignada, imputar, tecnico):
         ("CNC-1", 0, 0),
     ]
     por_tecnico = cliente.get("/api/horas/por-tecnico").json()
-    assert por_tecnico == [{"id": tecnico, "tecnico": "Teo Pérez", "averias": 1, "horas": 2.5}]
+    assert por_tecnico == [{"id": tecnico, "tecnico": "Teo Pérez", "averias": 1, "horas": 2.5, "coste": 0}]

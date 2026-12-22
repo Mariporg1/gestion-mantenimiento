@@ -59,6 +59,7 @@ def historial_de_maquina(conexion, id_maquina):
         "averias": averias,
         "horas_totales": sum(averia["horas_totales"] for averia in averias),
         "tiempo_parada_total": round(sum(paradas), 2),
+        "coste_total": round(sum(averia["coste_total"] for averia in averias), 2),
     }
 
 

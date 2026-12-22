@@ -104,6 +104,8 @@ class AsignacionEntrada(EsquemaBase):
 class RepuestoEntrada(EsquemaBase):
     referencia: TextoObligatorio
     cantidad: int = Field(gt=0)
+    # Precio de cada unidad, en euros. Opcional.
+    precio_unitario: float | None = Field(default=None, ge=0)
 
 
 class ResolucionEntrada(EsquemaBase):
