@@ -192,6 +192,7 @@ están marcadas como **(confirmado)**. El resto son decisiones mías.
 
 **Máquinas y personas**
 - **No se borran: se dan de baja**, para que su historial de averías y horas no se quede huérfano.
+  Una baja se puede deshacer con «Reactivar».
 - **No se puede dar de baja** una máquina con averías sin resolver, ni un técnico que las tenga asignadas.
   Tampoco se le puede cambiar el rol a un técnico con averías pendientes.
 - **El código de máquina es único** y se guarda en mayúsculas, así que `pre-004` y `PRE-004` son la misma.
@@ -277,7 +278,7 @@ avería, máquinas, personas, histórico y horas.
 
 | Ruta | Para qué sirve |
 |---|---|
-| `/api/maquinas`, `/api/personas` | Alta, edición, baja y listado con filtros |
+| `/api/maquinas`, `/api/personas` | Alta, edición, baja, reactivación y listado con filtros |
 | `/api/maquinas/{id}/historial` | Ficha de la máquina con todas sus averías y sus totales |
 | `/api/averias` | Abrir y listar averías; `PUT /api/averias/{id}` corrige los datos de detección |
 | `/api/averias/{id}/asignar`, `iniciar`, `resolver`, `cerrar`, `devolver`, `deshacer` | Cambios de estado |

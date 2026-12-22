@@ -56,3 +56,13 @@ def dar_de_baja_maquina(conexion, id_maquina):
     with conexion:
         actualizar(conexion, TABLA, id_maquina, {"estado": "De baja"})
     return obtener_maquina(conexion, id_maquina)
+
+
+def reactivar_maquina(conexion, id_maquina):
+    """Deshace una baja: la máquina vuelve a estar operativa y admite averías."""
+    maquina = obtener_maquina(conexion, id_maquina)
+    if maquina["estado"] != "De baja":
+        raise Conflicto("La máquina no está de baja")
+    with conexion:
+        actualizar(conexion, TABLA, id_maquina, {"estado": "Operativa"})
+    return obtener_maquina(conexion, id_maquina)

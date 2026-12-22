@@ -42,3 +42,8 @@ def editar(id_maquina: int, datos: MaquinaEntrada, conexion=Depends(obtener_cone
 @router.post("/{id_maquina}/baja")
 def dar_de_baja(id_maquina: int, conexion=Depends(obtener_conexion)):
     return maquinas.dar_de_baja_maquina(conexion, id_maquina)
+
+
+@router.post("/{id_maquina}/reactivar")
+def reactivar(id_maquina: int, conexion=Depends(obtener_conexion)):
+    return maquinas.reactivar_maquina(conexion, id_maquina)

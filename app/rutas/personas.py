@@ -36,3 +36,8 @@ def editar(id_persona: int, datos: PersonaEntrada, conexion=Depends(obtener_cone
 @router.post("/{id_persona}/baja")
 def dar_de_baja(id_persona: int, conexion=Depends(obtener_conexion)):
     return personas.dar_de_baja_persona(conexion, id_persona)
+
+
+@router.post("/{id_persona}/reactivar")
+def reactivar(id_persona: int, conexion=Depends(obtener_conexion)):
+    return personas.reactivar_persona(conexion, id_persona)

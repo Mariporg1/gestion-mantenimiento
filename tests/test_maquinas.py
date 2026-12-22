@@ -63,6 +63,14 @@ def test_baja_conserva_la_maquina(cliente):
     assert cliente.post(f"/api/maquinas/{id_maquina}/baja").status_code == 409
 
 
+def test_reactivar_una_maquina_de_baja(cliente, abrir, maquina):
+    assert cliente.post(f"/api/maquinas/{maquina}/reactivar").status_code == 409
+    cliente.post(f"/api/maquinas/{maquina}/baja")
+    assert abrir().status_code == 409
+    assert cliente.post(f"/api/maquinas/{maquina}/reactivar").json()["estado"] == "Operativa"
+    assert abrir().status_code == 201
+
+
 def test_maquina_en_averia_no_cambia_de_estado_a_mano(cliente, abrir, maquina):
     abrir()
     ruta = f"/api/maquinas/{maquina}"

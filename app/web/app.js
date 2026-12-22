@@ -1006,7 +1006,7 @@ async function pantallaFichaMaquina({ id }) {
       acciones: html`
         ${maquina.estado !== "De baja" ? html`<a class="boton boton--principal" href="#/averias/nueva?maquina_id=${maquina.id}">Abrir avería</a>` : ""}
         <a class="boton boton--secundario" href="#/maquinas/${maquina.id}/editar">Editar</a>
-        ${maquina.estado !== "De baja" ? html`<button class="boton boton--peligro" type="button" data-accion="baja">Dar de baja</button>` : ""}`,
+        ${maquina.estado !== "De baja" ? html`<button class="boton boton--peligro" type="button" data-accion="baja">Dar de baja</button>` : html`<button class="boton boton--principal" type="button" data-accion="reactivar">Reactivar</button>`}`,
     })}
     <dl class="datos">
       <div><dt>Tipo</dt><dd>${maquina.tipo}</dd></div>
@@ -1034,6 +1034,19 @@ async function pantallaFichaMaquina({ id }) {
       try {
         await api(`/maquinas/${maquina.id}/baja`, { metodo: "POST" });
         avisar(`${maquina.codigo} dada de baja.`);
+        mostrarRuta();
+      } catch (error) {
+        avisar(error.message, "error");
+      }
+    });
+  }
+
+  const botonReactivar = vista.querySelector("[data-accion=reactivar]");
+  if (botonReactivar) {
+    botonReactivar.addEventListener("click", async () => {
+      try {
+        await api(`/maquinas/${maquina.id}/reactivar`, { metodo: "POST" });
+        avisar(`${maquina.codigo} vuelve a estar operativa.`);
         mostrarRuta();
       } catch (error) {
         avisar(error.message, "error");
@@ -1103,7 +1116,7 @@ async function pantallaPersonas({ parametros }) {
             <td>${persona.email || ""}${persona.email && persona.telefono ? html`<br>` : ""}${persona.telefono ? html`<span class="mono">${persona.telefono}</span>` : ""}</td>
             <td class="mono derecha">${persona.coste_hora !== null ? `${formatoNumero.format(persona.coste_hora)} €/h` : "—"}</td>
             <td>${persona.activo ? marcaEstado("Activa", "e") : marcaEstado("De baja")}</td>
-            <td class="derecha">${persona.activo ? html`<button class="boton boton--texto" type="button" data-accion="baja" data-id="${persona.id}" data-nombre="${nombrePersona(persona)}">Dar de baja</button>` : ""}</td>
+            <td class="derecha">${persona.activo ? html`<button class="boton boton--texto" type="button" data-accion="baja" data-id="${persona.id}" data-nombre="${nombrePersona(persona)}">Dar de baja</button>` : html`<button class="boton boton--texto" type="button" data-accion="reactivar" data-id="${persona.id}" data-nombre="${nombrePersona(persona)}">Reactivar</button>`}</td>
           </tr>`)}</tbody></table></div>`
       : hayFiltros
         ? vacio("Nadie cumple estos filtros.", "#/personas", "Quitar filtros")
@@ -1116,6 +1129,17 @@ async function pantallaPersonas({ parametros }) {
       try {
         await api(`/personas/${boton.dataset.id}/baja`, { metodo: "POST" });
         avisar(`${boton.dataset.nombre} dada de baja.`);
+        mostrarRuta();
+      } catch (error) {
+        avisar(error.message, "error");
+      }
+    });
+  });
+  vista.querySelectorAll("[data-accion=reactivar]").forEach((boton) => {
+    boton.addEventListener("click", async () => {
+      try {
+        await api(`/personas/${boton.dataset.id}/reactivar`, { metodo: "POST" });
+        avisar(`${boton.dataset.nombre} vuelve a estar activa.`);
         mostrarRuta();
       } catch (error) {
         avisar(error.message, "error");

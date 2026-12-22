@@ -48,3 +48,13 @@ def dar_de_baja_persona(conexion, id_persona):
     with conexion:
         actualizar(conexion, TABLA, id_persona, {"activo": 0})
     return obtener_persona(conexion, id_persona)
+
+
+def reactivar_persona(conexion, id_persona):
+    """Deshace una baja: la persona vuelve a estar disponible para trabajar."""
+    persona = obtener_persona(conexion, id_persona)
+    if persona["activo"]:
+        raise Conflicto("La persona ya está activa")
+    with conexion:
+        actualizar(conexion, TABLA, id_persona, {"activo": 1})
+    return obtener_persona(conexion, id_persona)

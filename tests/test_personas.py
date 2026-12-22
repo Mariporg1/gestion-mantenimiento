@@ -41,6 +41,16 @@ def test_baja_conserva_la_persona(cliente):
     assert cliente.post(f"/api/personas/{id_persona}/baja").status_code == 409
 
 
+def test_reactivar_a_una_persona_de_baja(cliente, abrir, accion):
+    id_persona = crear(cliente).json()["id"]
+    assert cliente.post(f"/api/personas/{id_persona}/reactivar").status_code == 409
+    cliente.post(f"/api/personas/{id_persona}/baja")
+    id_averia = abrir().json()["id"]
+    assert accion(id_averia, "asignar", tecnico_id=id_persona).status_code == 409
+    assert cliente.post(f"/api/personas/{id_persona}/reactivar").json()["activo"] == 1
+    assert accion(id_averia, "asignar", tecnico_id=id_persona).status_code == 200
+
+
 def test_filtros_del_listado(cliente):
     id_persona = crear(cliente).json()["id"]
     crear(cliente, nombre="Luis", rol="Operario", especialidad=None)
