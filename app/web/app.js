@@ -1005,6 +1005,7 @@ async function pantallaFichaMaquina({ id }) {
       volver: { ruta: "#/maquinas", texto: "Volver a las máquinas" },
       acciones: html`
         ${maquina.estado !== "De baja" ? html`<a class="boton boton--principal" href="#/averias/nueva?maquina_id=${maquina.id}">Abrir avería</a>` : ""}
+        <a class="boton boton--secundario" href="/api/maquinas/${maquina.id}/excel" download>Exportar a Excel</a>
         <a class="boton boton--secundario" href="#/maquinas/${maquina.id}/editar">Editar</a>
         ${maquina.estado !== "De baja" ? html`<button class="boton boton--peligro" type="button" data-accion="baja">Dar de baja</button>` : html`<button class="boton boton--principal" type="button" data-accion="reactivar">Reactivar</button>`}`,
     })}

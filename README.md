@@ -52,6 +52,7 @@ imputadas, repuestos y soluciones que se pueden encontrar en el histórico (prue
 | **SQLite** | Es una base de datos relacional de verdad (claves foráneas, `CHECK`, vistas) que no necesita instalar ni mantener un servidor. Para el volumen de una planta es suficiente. |
 | **SQL directo, sin ORM** | El modelo es pequeño y así hay una capa menos que entender. Las operaciones comunes están en `app/datos/conexion.py` para no repetirlas, y los valores viajan siempre como parámetros (`?`), nunca pegados al SQL. |
 | **HTML, CSS y JavaScript sin frameworks** | No hay nada que compilar ni instalar, y la interfaz solo llama a la API. |
+| **openpyxl** | Crea los archivos de Excel sin tener Excel instalado. |
 | **pytest** | Tests de la lógica de negocio a través de la API, cada uno con una base de datos vacía. |
 | **Docker Compose** | Arranque con un solo comando, igual en cualquier equipo. |
 
@@ -269,6 +270,13 @@ están marcadas como **(confirmado)**. El resto son decisiones mías.
 - **«Averías abiertas por prioridad»** cuenta las que están sin resolver: abiertas, asignadas y en curso.
 - Los calcula `app/logica/indicadores.py` cada vez que se consultan; no se guarda ninguno.
 
+**Exportación a Excel** (extra)
+- **Desde la ficha de una máquina** se descarga su historial en un `.xlsx` con dos hojas: el resumen de la
+  máquina y una fila por avería, con su causa, su solución, sus horas y su coste.
+- **Las fechas y los números van como tales,** no como texto, para poder ordenar, filtrar y sumar en Excel.
+- **Lo que escribe un usuario nunca se ejecuta como fórmula,** aunque empiece por `=`.
+- Reutiliza la misma función que la ficha (`historial_de_maquina`), así que los totales siempre coinciden.
+
 **Personas y permisos**
 - **No hay inicio de sesión (confirmado: no hace falta para la prueba).** Quién hace cada acción se indica
   en el formulario, y la lógica comprueba su rol: solo un técnico activo puede ser asignado, solo el
@@ -292,6 +300,7 @@ avería, máquinas, personas, histórico e indicadores.
 |---|---|
 | `/api/maquinas`, `/api/personas` | Alta, edición, baja, reactivación y listado con filtros |
 | `/api/maquinas/{id}/historial` | Ficha de la máquina con todas sus averías y sus totales |
+| `/api/maquinas/{id}/excel` | Historial de la máquina en Excel |
 | `/api/averias` | Abrir y listar averías; `PUT /api/averias/{id}` corrige los datos de detección |
 | `/api/averias/{id}/asignar`, `iniciar`, `resolver`, `cerrar`, `devolver`, `deshacer` | Cambios de estado |
 | `/api/averias/{id}/imputaciones` | Imputar, listar y borrar horas |

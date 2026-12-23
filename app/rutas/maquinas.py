@@ -4,7 +4,10 @@ from fastapi import APIRouter, Depends
 
 from app.datos.conexion import obtener_conexion
 from app.esquemas import EstadoMaquina, MaquinaEntrada, TipoMaquina
-from app.logica import averias, maquinas
+from app.logica import averias, exportacion, maquinas
+from app.rutas.descargas import responder_archivo
+
+TIPO_EXCEL = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 router = APIRouter(prefix="/api/maquinas", tags=["Máquinas"])
 
@@ -27,6 +30,13 @@ def ver(id_maquina: int, conexion=Depends(obtener_conexion)):
 @router.get("/{id_maquina}/historial")
 def historial(id_maquina: int, conexion=Depends(obtener_conexion)):
     return averias.historial_de_maquina(conexion, id_maquina)
+
+
+@router.get("/{id_maquina}/excel")
+def exportar(id_maquina: int, conexion=Depends(obtener_conexion)):
+    datos = averias.historial_de_maquina(conexion, id_maquina)
+    archivo = exportacion.historial_en_excel(datos)
+    return responder_archivo(archivo, TIPO_EXCEL, f"historial_{datos['codigo']}.xlsx")
 
 
 @router.post("", status_code=201)
