@@ -248,14 +248,26 @@ están marcadas como **(confirmado)**. El resto son decisiones mías.
 
 **Coste de la avería** (extra)
 - **Coste = horas × coste por hora de cada técnico + cantidad × precio de cada repuesto.** Se ve en la
-  ficha de la avería con su desglose, en la ficha de la máquina y en la pantalla de horas.
+  ficha de la avería con su desglose, en la ficha de la máquina y en la pantalla de indicadores.
 - **Cada imputación guarda el coste por hora del técnico ese día.** Si después cambia su tarifa, el coste
   de las averías ya trabajadas no se altera. Las imputaciones anteriores a este cambio usan la tarifa
   actual del técnico.
 - **El precio de los repuestos es opcional.** Si falta un precio o un técnico no tiene coste por hora, esa
   parte no suma y la ficha avisa de que el coste está incompleto, en lugar de dar una cifra falsa.
-- **En la pantalla de horas,** el coste de cada máquina incluye mano de obra y repuestos; el de cada
+- **En la pantalla de indicadores,** el coste de cada máquina incluye mano de obra y repuestos; el de cada
   técnico, solo sus horas.
+
+**Indicadores** (extra)
+- **MTTR (tiempo medio de reparación):** media de horas de reloj desde que se detecta una avería hasta que se
+  resuelve. Cuentan todas las averías resueltas o cerradas, paren o no la máquina.
+- **MTBF (tiempo medio entre fallos):** media de días entre una avería y la siguiente de la misma máquina.
+  Con una sola avería no se puede calcular. Son días de calendario, porque la aplicación no conoce las horas
+  que trabaja cada máquina.
+- **La media general** se calcula con todas las averías juntas, no con la media de las medias, para que una
+  máquina con una sola avería no pese igual que otra con diez.
+- **Sin datos se muestra un guion, no un 0:** un MTTR de 0 parecería un resultado perfecto.
+- **«Averías abiertas por prioridad»** cuenta las que están sin resolver: abiertas, asignadas y en curso.
+- Los calcula `app/logica/indicadores.py` cada vez que se consultan; no se guarda ninguno.
 
 **Personas y permisos**
 - **No hay inicio de sesión (confirmado: no hace falta para la prueba).** Quién hace cada acción se indica
@@ -265,7 +277,7 @@ están marcadas como **(confirmado)**. El resto son decisiones mías.
 ## Interfaz web
 
 Una sola página con una pantalla por sección: inicio con el estado de la planta, averías, ficha de
-avería, máquinas, personas, histórico y horas.
+avería, máquinas, personas, histórico e indicadores.
 
 - **La ficha de la avería ofrece solo las acciones que permite su estado,** con el recorrido de los cinco
   estados siempre a la vista.
@@ -286,6 +298,7 @@ avería, máquinas, personas, histórico y horas.
 | `/api/averias/buscar` | Buscador del histórico |
 | `/api/averias/sugerencias` | Averías resueltas parecidas, para quien abre una avería nueva |
 | `/api/horas/por-maquina`, `/api/horas/por-tecnico` | Totales de horas |
+| `/api/indicadores` | MTTR, MTBF y averías pendientes por prioridad |
 
 La documentación completa, con todos los campos, está en `/docs`.
 
@@ -295,7 +308,6 @@ La documentación completa, con todos los campos, está en `/docs`.
   quién hizo cada cambio, en lugar de indicarlo en el formulario.
 - **Avisar de las averías crónicas:** con los enlaces entre averías, señalar las máquinas cuyos fallos se
   repiten.
-- **Indicadores** de MTTR, MTBF y averías abiertas por prioridad.
 - **Un catálogo de repuestos** con su precio, para no escribirlo a mano en cada avería.
 - **Sugerencias con búsqueda de texto completo** (FTS5 de SQLite) si el histórico crece mucho.
 - **Tiempo de parada por turnos,** contando solo las horas en que la máquina debería producir, como

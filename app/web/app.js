@@ -316,7 +316,7 @@ const RUTAS = [
   { patron: ["personas", "nueva"], pantalla: pantallaFormularioPersona, seccion: "personas" },
   { patron: ["personas", ":id", "editar"], pantalla: pantallaFormularioPersona, seccion: "personas" },
   { patron: ["historico"], pantalla: pantallaHistorico, seccion: "historico" },
-  { patron: ["horas"], pantalla: pantallaHoras, seccion: "horas" },
+  { patron: ["indicadores"], pantalla: pantallaIndicadores, seccion: "indicadores" },
 ];
 
 // Busca la ruta cuyo patrón encaja; ":id" acepta solo números.
@@ -1234,22 +1234,62 @@ function resultadoHistorico(averia) {
   </li>`;
 }
 
-// ---------- Horas ----------
+// ---------- Indicadores ----------
 
-async function pantallaHoras() {
-  const [porMaquina, porTecnico] = await Promise.all([api("/horas/por-maquina"), api("/horas/por-tecnico")]);
+async function pantallaIndicadores() {
+  const [indicadores, porMaquina, porTecnico] = await Promise.all([
+    api("/indicadores"),
+    api("/horas/por-maquina"),
+    api("/horas/por-tecnico"),
+  ]);
   const total = porTecnico.reduce((suma, fila) => suma + fila.horas, 0);
+  // Une en una sola fila las horas y los tiempos medios de cada máquina.
+  const maquinas = porMaquina.map((fila) => ({ ...fila, ...indicadores.por_maquina.find((otra) => otra.id === fila.id) }));
 
   pintar(html`
-    ${cabecera("Horas y costes de reparación", { sub: html`Total imputado: <span class="mono">${horas(total)}</span>. El coste por máquina incluye los repuestos; el de cada técnico, solo sus horas.` })}
-    <section aria-labelledby="por-tecnico">
-      <h2 id="por-tecnico" class="seccion">Por técnico</h2>
-      ${tablaTotales(porTecnico, [["Técnico", (fila) => fila.tecnico]], "#/personas")}
+    ${cabecera("Indicadores", { sub: "Cuánto se tarda en reparar, cada cuánto se falla y cuánto cuesta." })}
+    <section aria-labelledby="tiempos">
+      <h2 id="tiempos" class="visually-hidden">Tiempos medios</h2>
+      <div class="planta">
+        ${datoIndicador(conUnidad(indicadores.mttr_horas, "h"), "MTTR: tiempo medio de reparación, desde que se detecta la avería hasta que se resuelve")}
+        ${datoIndicador(conUnidad(indicadores.mtbf_dias, "días"), "MTBF: tiempo medio entre una avería y la siguiente de la misma máquina")}
+        ${datoIndicador(horas(total), "de trabajo imputadas por los técnicos")}
+      </div>
     </section>
-    <section aria-labelledby="por-maquina">
-      <h2 id="por-maquina" class="seccion">Por máquina</h2>
-      ${tablaTotales(porMaquina, [["Código", (fila) => html`<span class="mono">${fila.codigo}</span>`], ["Máquina", (fila) => html`<a href="#/maquinas/${fila.id}">${fila.nombre}</a>`]], "#/maquinas")}
+    <section class="seccion" aria-labelledby="por-prioridad">
+      <h2 id="por-prioridad">Averías pendientes por prioridad</h2>
+      <div class="planta">
+        ${Object.entries(indicadores.pendientes_por_prioridad).map(([prioridad, cantidad]) =>
+          datoPlanta(cantidad, prioridad, `#/averias?prioridad=${prioridad}&pendientes=1`, prioridad === "Urgente" && cantidad > 0))}
+      </div>
+    </section>
+    <section class="seccion" aria-labelledby="por-maquina">
+      <h2 id="por-maquina">Por máquina</h2>
+      ${tablaTotales(maquinas, [
+        ["Código", (fila) => html`<span class="mono">${fila.codigo}</span>`],
+        ["Máquina", (fila) => html`<a href="#/maquinas/${fila.id}">${fila.nombre}</a>`],
+        ["MTTR", (fila) => html`<span class="mono">${conUnidad(fila.mttr_horas, "h")}</span>`],
+        ["MTBF", (fila) => html`<span class="mono">${conUnidad(fila.mtbf_dias, "días")}</span>`],
+      ], "#/maquinas")}
+      <p class="nota apagado">El coste incluye la mano de obra y los repuestos. Un guion significa que todavía no hay datos para calcular la media.</p>
+    </section>
+    <section class="seccion" aria-labelledby="por-tecnico">
+      <h2 id="por-tecnico">Por técnico</h2>
+      ${tablaTotales(porTecnico, [["Técnico", (fila) => fila.tecnico]], "#/personas")}
+      <p class="nota apagado">El coste incluye solo sus horas.</p>
     </section>`);
+}
+
+// Una media sin datos llega vacía: se pinta un guion, porque un 0 parecería un dato real.
+function conUnidad(valor, unidad) {
+  return valor === null ? "–" : `${formatoNumero.format(valor)} ${unidad}`;
+}
+
+function datoIndicador(cifra, etiqueta) {
+  return html`<div class="planta__dato">
+    <span class="planta__cifra">${cifra}</span>
+    <span class="planta__etiqueta">${etiqueta}</span>
+  </div>`;
 }
 
 function tablaTotales(filas, columnas, enlaceVacio) {

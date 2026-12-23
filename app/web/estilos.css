@@ -116,6 +116,7 @@ body[data-ruta]:not([data-ruta="inicio"]) .portada { display: none; }
 .volver { display: inline-block; margin-bottom: var(--space-sm); color: var(--color-ink-2); font-size: var(--text-sm); }
 .seccion { margin-top: var(--space-2xl); }
 .seccion > h2 { margin-bottom: var(--space-md); }
+.nota { margin-top: var(--space-sm); font-size: var(--text-sm); }
 
 /* Resumen de planta en el inicio */
 .planta { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); border-block: var(--rule-hair) solid var(--color-rule); margin-bottom: var(--space-xl); }
