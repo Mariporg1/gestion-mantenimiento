@@ -311,11 +311,6 @@ están marcadas como **(confirmado)**. El resto son decisiones mías.
   puede quedar una foto sin su avería. Con miles de fotos convendría pasarlos a una carpeta o a un
   almacenamiento de archivos, y guardar aquí solo la ruta.
 
-**Personas y permisos**
-- **No hay inicio de sesión (confirmado: no hace falta para la prueba).** Quién hace cada acción se indica
-  en el formulario, y la lógica comprueba su rol: solo un técnico activo puede ser asignado, solo el
-  técnico asignado imputa horas, y solo un responsable activo puede cerrar o devolver una avería.
-
 ## Interfaz web
 
 Una sola página con una pantalla por sección: inicio con el estado de la planta, averías, ficha de
