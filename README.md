@@ -33,6 +33,18 @@ En Linux o macOS se usa `python3` y `.venv/bin/python`.
 - **La documentación de la API**, desde la que también se puede probar, está en http://localhost:8000/docs.
 - **Los tests:** `.venv\Scripts\python -m pytest`
 
+### Despliegue en internet
+
+El repositorio incluye `render.yaml`, que despliega la aplicación en el plan gratuito de
+[Render](https://render.com) con el mismo `Dockerfile` que en local: **New → Blueprint** y elegir este
+repositorio.
+
+- **Es una demostración.** El plan gratuito borra los datos cada vez que el servicio se reinicia o se duerme
+  (a los 15 minutos sin visitas), y al despertar vuelve a cargar los de ejemplo. Despertar tarda cerca de un
+  minuto.
+- **No conviene meter datos reales:** no hay inicio de sesión, así que cualquiera con la dirección puede
+  cambiarlos. Para usarla de verdad harían falta el inicio de sesión y un disco permanente.
+
 ### Datos de ejemplo
 
 `python -m app.datos_ejemplo` carga 6 máquinas, 8 personas (técnicos de cada especialidad, operarios,
@@ -67,6 +79,7 @@ imputadas, repuestos y soluciones que se pueden encontrar en el histórico (prue
 | `app/errores.py` | Errores de negocio: `NoEncontrado` (404) y `Conflicto` (409). |
 | `app/web` | Interfaz web, servida por FastAPI en `/`. |
 | `app/datos_ejemplo.py` | Script de datos de ejemplo. |
+| `render.yaml` | Despliegue gratuito en Render. |
 | `sql/schema.sql` | Tablas, restricciones y la vista `vista_averias`. Se aplica al arrancar. |
 | `tests` | Tests automatizados. |
 

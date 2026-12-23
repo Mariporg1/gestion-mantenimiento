@@ -1,0 +1,12 @@
+# Despliegue gratuito en Render: lee este archivo y construye el mismo Dockerfile que se usa en local.
+services:
+  - type: web
+    name: gestion-mantenimiento
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /
+    envVars:
+      # El plan gratuito borra los datos al reiniciarse: así vuelve siempre a los de ejemplo.
+      - key: DATOS_EJEMPLO
+        value: "1"

@@ -24,4 +24,6 @@ RUN useradd --create-home aplicacion && mkdir /datos && chown aplicacion /datos
 USER aplicacion
 
 EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Los servicios en la nube indican el puerto en la variable PORT; en local se usa el 8000.
+# Con exec, uvicorn recibe la orden de parar y cierra bien.
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
