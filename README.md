@@ -83,6 +83,7 @@ erDiagram
     PERSONAS |o--o{ AVERIAS : "valida (responsable)"
     AVERIAS ||--o{ REPUESTOS : "usa"
     AVERIAS ||--o{ IMPUTACIONES : "acumula"
+    AVERIAS ||--o{ ADJUNTOS : "documenta"
     PERSONAS ||--o{ IMPUTACIONES : "imputa"
     AVERIAS |o--o{ AVERIAS : "se repite en"
 
@@ -147,6 +148,14 @@ erDiagram
         real horas
         text descripcion
         real coste_hora
+    }
+    ADJUNTOS {
+        int id PK
+        int averia_id FK
+        text nombre
+        text tipo
+        blob contenido
+        datetime fecha
     }
 ```
 
@@ -277,6 +286,15 @@ están marcadas como **(confirmado)**. El resto son decisiones mías.
 - **Lo que escribe un usuario nunca se ejecuta como fórmula,** aunque empiece por `=`.
 - Reutiliza la misma función que la ficha (`historial_de_maquina`), así que los totales siempre coinciden.
 
+**Fotos y documentos** (extra)
+- **Cada avería admite fotos (JPG o PNG) y documentos PDF de hasta 10 MB.** Se añaden y se borran desde su
+  ficha hasta que se cierra; después solo se consultan.
+- **El tipo se comprueba en los primeros bytes del archivo,** no en su nombre, para que nadie suba otra cosa
+  con el nombre cambiado.
+- **Los archivos se guardan dentro de la base de datos.** Así una copia de seguridad es un solo archivo y no
+  puede quedar una foto sin su avería. Con miles de fotos convendría pasarlos a una carpeta o a un
+  almacenamiento de archivos, y guardar aquí solo la ruta.
+
 **Personas y permisos**
 - **No hay inicio de sesión (confirmado: no hace falta para la prueba).** Quién hace cada acción se indica
   en el formulario, y la lógica comprueba su rol: solo un técnico activo puede ser asignado, solo el
@@ -304,6 +322,7 @@ avería, máquinas, personas, histórico e indicadores.
 | `/api/averias` | Abrir y listar averías; `PUT /api/averias/{id}` corrige los datos de detección |
 | `/api/averias/{id}/asignar`, `iniciar`, `resolver`, `cerrar`, `devolver`, `deshacer` | Cambios de estado |
 | `/api/averias/{id}/imputaciones` | Imputar, listar y borrar horas |
+| `/api/averias/{id}/adjuntos` | Subir, ver y borrar fotos y documentos |
 | `/api/averias/buscar` | Buscador del histórico |
 | `/api/averias/sugerencias` | Averías resueltas parecidas, para quien abre una avería nueva |
 | `/api/horas/por-maquina`, `/api/horas/por-tecnico` | Totales de horas |

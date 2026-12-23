@@ -55,7 +55,10 @@ function html(partes, ...valores) {
 
 async function api(ruta, { metodo = "GET", datos } = {}) {
   const opciones = { method: metodo, headers: {} };
-  if (datos !== undefined) {
+  if (datos instanceof FormData) {
+    // Un archivo no viaja como JSON: el navegador pone él mismo la cabecera que corresponde.
+    opciones.body = datos;
+  } else if (datos !== undefined) {
     opciones.headers["Content-Type"] = "application/json";
     opciones.body = JSON.stringify(datos);
   }
@@ -525,8 +528,9 @@ async function pantallaNuevaAveria({ parametros }) {
 
 async function pantallaFichaAveria({ id }) {
   const averia = await api(`/averias/${id}`);
-  const [imputaciones, tecnicos, responsables] = await Promise.all([
+  const [imputaciones, adjuntos, tecnicos, responsables] = await Promise.all([
     api(`/averias/${id}/imputaciones`),
+    api(`/averias/${id}/adjuntos`),
     api("/personas?rol=T%C3%A9cnico&activo=true"),
     api("/personas?rol=Responsable&activo=true"),
   ]);
@@ -559,6 +563,7 @@ async function pantallaFichaAveria({ id }) {
         <div class="texto-largo"><h3>Qué le ocurre</h3><p>${averia.sintoma}</p></div>
         ${averia.causa_raiz ? bloqueSolucion(averia) : ""}
         ${seccionHoras(averia, imputaciones, admiteHoras)}
+        ${seccionAdjuntos(averia, adjuntos)}
       </div>
       <aside class="panel" aria-labelledby="panel-titulo">${panelAcciones(averia, tecnicos, responsables)}</aside>
     </div>`);
@@ -842,6 +847,36 @@ function seccionHoras(averia, imputaciones, admiteHoras) {
   </section>`;
 }
 
+function seccionAdjuntos(averia, adjuntos) {
+  const editable = averia.estado !== "Cerrada";
+  return html`<section class="seccion" aria-labelledby="adjuntos-titulo">
+    <h2 id="adjuntos-titulo">Fotos y documentos</h2>
+    ${adjuntos.length
+      ? html`<ul class="adjuntos">${adjuntos.map((adjunto) => tarjetaAdjunto(averia, adjunto, editable))}</ul>`
+      : html`<p class="apagado">Todavía no hay archivos.</p>`}
+    ${editable
+      ? html`<form class="formulario" data-accion="adjuntar" novalidate>
+          ${campo({ nombre: "archivo", etiqueta: "Añadir un archivo", tipo: "file", obligatorio: true, ayuda: "Foto JPG o PNG, o documento PDF, de hasta 10 MB.", ancho: "ancho", extra: 'accept="image/jpeg,image/png,application/pdf"' })}
+          <div class="formulario__pie"><button class="boton boton--secundario" type="submit">Adjuntar</button></div>
+        </form>`
+      : ""}
+  </section>`;
+}
+
+function tarjetaAdjunto(averia, adjunto, editable) {
+  const enlace = `/api/averias/${averia.id}/adjuntos/${adjunto.id}`;
+  return html`<li class="adjunto">
+    <a href="${enlace}" target="_blank" rel="noopener">
+      ${adjunto.tipo.startsWith("image/")
+        ? html`<img class="adjunto__vista" src="${enlace}" alt="" loading="lazy">`
+        : html`<span class="adjunto__vista adjunto__vista--pdf" aria-hidden="true">PDF</span>`}
+      <span class="adjunto__nombre">${adjunto.nombre}</span>
+    </a>
+    <span class="apagado mono">${fecha(adjunto.fecha)}</span>
+    ${editable ? html`<button class="boton boton--texto" type="button" data-accion="borrar-adjunto" data-id="${adjunto.id}">Borrar</button>` : ""}
+  </li>`;
+}
+
 function mensajeDeshacer(anterior) {
   const detalle = {
     Abierta: "Se quitará el técnico asignado.",
@@ -922,6 +957,15 @@ function activarFichaAveria(averia) {
     });
   }
 
+  const formAdjuntar = vista.querySelector("form[data-accion=adjuntar]");
+  if (formAdjuntar) {
+    alEnviar(formAdjuntar, async () => {
+      if (!formAdjuntar.elements.archivo.files.length) throw new ErrorApi("Falta el archivo", 422, { archivo: "elige un archivo" });
+      await api(`${ruta}/adjuntos`, { metodo: "POST", datos: new FormData(formAdjuntar) });
+      recargar("Archivo adjuntado.");
+    });
+  }
+
   // La ficha y su cabecera se crean de nuevo en cada carga, así que sus escuchas no se acumulan.
   vista.querySelector(".ficha").addEventListener("click", alPulsarEnFicha);
   vista.querySelector(".cabecera").addEventListener("click", alPulsarEnFicha);
@@ -936,7 +980,8 @@ function activarFichaAveria(averia) {
       fila.querySelector("input").focus();
     } else if (accion === "quitar-repuesto") {
       boton.closest("[data-repuesto]").remove();
-    } else if (accion === "iniciar" || accion === "borrar-horas" || accion === "deshacer") {
+    } else if (["iniciar", "borrar-horas", "borrar-adjunto", "deshacer"].includes(accion)) {
+      if (accion === "borrar-adjunto" && !confirm("¿Borrar este archivo?")) return;
       if (accion === "borrar-horas" && !confirm("¿Borrar esta línea de horas?")) return;
       if (accion === "deshacer" && !confirm(mensajeDeshacer(boton.dataset.anterior))) return;
       boton.disabled = true;
@@ -947,6 +992,9 @@ function activarFichaAveria(averia) {
         } else if (accion === "deshacer") {
           await api(`${ruta}/deshacer`, { metodo: "POST" });
           recargar(`La avería ha vuelto a «${boton.dataset.anterior}».`);
+        } else if (accion === "borrar-adjunto") {
+          await api(`${ruta}/adjuntos/${boton.dataset.id}`, { metodo: "DELETE" });
+          recargar("Archivo borrado.");
         } else {
           await api(`${ruta}/imputaciones/${boton.dataset.id}`, { metodo: "DELETE" });
           recargar("Línea de horas borrada.");

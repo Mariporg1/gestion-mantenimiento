@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from app.datos.conexion import crear_tablas
 from app.datos_ejemplo import cargar_si_esta_vacia
 from app.errores import ErrorNegocio
-from app.rutas import averias, imputaciones, indicadores, maquinas, personas
+from app.rutas import adjuntos, averias, imputaciones, indicadores, maquinas, personas
 
 CARPETA_WEB = Path(__file__).parent / "web"
 
@@ -48,6 +48,7 @@ app.include_router(maquinas.router)
 app.include_router(personas.router)
 app.include_router(averias.router)
 app.include_router(imputaciones.router)
+app.include_router(adjuntos.router)
 app.include_router(indicadores.router)
 app.mount("/web", StaticFiles(directory=CARPETA_WEB), name="web")
 

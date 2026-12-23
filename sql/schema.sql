@@ -89,6 +89,16 @@ CREATE TABLE IF NOT EXISTS imputaciones (
     coste_hora   REAL CHECK (coste_hora IS NULL OR coste_hora >= 0)
 );
 
+-- Fotos y documentos. El archivo se guarda dentro de la base de datos (BLOB).
+CREATE TABLE IF NOT EXISTS adjuntos (
+    id         INTEGER PRIMARY KEY,
+    averia_id  INTEGER NOT NULL REFERENCES averias (id),
+    nombre     TEXT NOT NULL,
+    tipo       TEXT NOT NULL CHECK (tipo IN ('image/jpeg', 'image/png', 'application/pdf')),
+    contenido  BLOB NOT NULL,
+    fecha      TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_averias_maquina ON averias (maquina_id);
 CREATE INDEX IF NOT EXISTS idx_averias_relacionada ON averias (averia_relacionada_id);
 CREATE INDEX IF NOT EXISTS idx_imputaciones_averia ON imputaciones (averia_id);
