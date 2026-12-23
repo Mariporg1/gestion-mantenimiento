@@ -4,6 +4,9 @@ Aplicación web de mantenimiento correctivo para una planta industrial. Registra
 sigue cada avería desde que se detecta hasta que un responsable la cierra, cuenta las horas de
 reparación y guarda la causa y la solución de cada fallo para poder consultarlas la próxima vez.
 
+**Demostración en línea:** https://gestion-mantenimiento-ri8w.onrender.com (con datos de ejemplo; si lleva un
+rato sin visitas, tarda cerca de un minuto en abrirse).
+
 ## Arranque rápido con Docker
 
 Hace falta Docker Desktop (o Docker con Compose).
